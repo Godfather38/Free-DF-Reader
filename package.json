@@ -1,0 +1,22 @@
+{
+  "name": "free-df-reader",
+  "version": "2.0.0",
+  "description": "A portable, offline PDF reader with precise ribbons and local annotations",
+  "main": "index.js",
+  "scripts": {
+    "build": "node build.cjs",
+    "start": "node serve.cjs",
+    "test": "node test.cjs && node edge-tests.cjs && node v2-tests.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.4.624"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
+}
