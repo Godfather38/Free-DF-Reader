@@ -18,5 +18,6 @@ const assets=${JSON.stringify(assets)};
 const bytes=name=>{if(!assets[name])throw Error('Missing bundled PDF resource: '+name);return decode(assets[name])};
 assetOptions={useWorkerFetch:false,CMapReaderFactory:class{async fetch({name}){return {cMapData:bytes('cmaps/'+name+'.bcmap'),isCompressed:true}}},StandardFontDataFactory:class{async fetch({filename}){return bytes('standard_fonts/'+filename)}},WasmFactory:class{async fetch({filename}){return bytes('wasm/'+filename)}}};`;
 fs.mkdirSync(path.join(root,'portable'),{recursive:true});fs.writeFileSync(path.join(root,'portable/index.html'),template.replace('/*DEPENDENCY_LOADER*/',loader));
+fs.copyFileSync(path.join(root,'ocr-host.json'),path.join(dist,'ocr-host.json'));
 fs.copyFileSync(path.join(pdf,'LICENSE'),path.join(dist,'PDFJS-LICENSE.txt'));fs.copyFileSync(path.join(root,'node_modules/pdf-lib/LICENSE.md'),path.join(dist,'PDF-LIB-LICENSE.txt'));
 console.log('Built offline folder and portable HTML. Portable size:',(fs.statSync(path.join(root,'portable/index.html')).size/1048576).toFixed(2),'MiB');

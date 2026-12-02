@@ -20,16 +20,17 @@ body{--paper:#fff;--paper-ink:#29352e;--read-font:Georgia,serif;--read-size:21px
 <header><div class="brand"><div class="brandmark">f</div><div>Free DF Reader<small>YOUR SPACE TO READ</small></div></div><div class="titleblock"><strong id="docTitle">A little room to read.</strong><span id="docSubtitle">Everything stays with you.</span></div><div class="privacy"><i class="dot"></i> Local by design</div><button class="primary" id="openButton"><svg class="icon"><use href="#i-plus"/></svg>Open PDF</button><button id="theme" aria-label="Toggle dark appearance" title="Appearance"><svg class="icon"><use href="#i-moon"/></svg></button></header>
 <div class="layout"><aside aria-label="Library and document navigation"><div class="sidehead"><span class="eyebrow">Your reading room</span><svg class="icon muted"><use href="#i-book"/></svg><button id="closeSide" aria-label="Close sidebar">✕</button></div><div class="tabs" role="tablist"><button role="tab" data-tab="library" aria-selected="true">Library</button><button role="tab" data-tab="annotations" aria-selected="false">Marks</button><button role="tab" data-tab="outline" aria-selected="false">Outline</button><button role="tab" data-tab="search" aria-selected="false" aria-label="Search"><svg class="icon"><use href="#i-search"/></svg></button></div><div id="sidecontent" role="tabpanel"></div><div class="sidefooter"><strong>Your files. Your place.</strong><br>No account. No uploads. Just reading.<label class="checkline"><input id="remember" type="checkbox" checked> Keep PDFs in this browser</label><button id="storage" style="padding:8px 0;font-size:10px">Protect local storage ↗</button></div></aside>
 <main class="workspace"><nav class="toolbar" aria-label="Reading controls"><button id="toggleSide" aria-label="Toggle sidebar" title="Toggle sidebar (Tab)"><svg class="icon"><use href="#i-sidebar"/></svg></button><span class="divider"></span><button id="prev" aria-label="Previous page">‹</button><input id="pageNumber" aria-label="Page number" type="number" min="1" value="1"><span id="totalPages">/ —</span><button id="next" aria-label="Next page">›</button><div class="spacer"></div><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomLabel" title="Fit page width" aria-label="Fit page width">100%</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="fit" class="optional" title="Fit page width">Fit</button><span class="divider"></span><button id="jump" title="Return to latest ribbon (J)"><svg class="icon"><use href="#i-bookmark"/></svg><span class="label">Jump back</span></button><button id="readingSettings" title="Reading settings" aria-label="Reading settings">Aa</button><button id="more" aria-label="Export, import and help"><svg class="icon"><use href="#i-more"/></svg></button></nav>
-<div id="reader" class="reader" tabindex="0" aria-label="PDF reading surface"><section id="welcome" class="welcome"><div class="eyebrow">Less friction. More reading.</div><h1>Pick up a document.<br><em>Get lost in the ideas.</em></h1><p class="intro">A thoughtful home for your PDFs. Read at your pace, leave a little color, and find your way back to the exact line.</p><div class="heroactions"><button class="primary" id="welcomeOpen"><svg class="icon"><use href="#i-plus"/></svg>Open a PDF</button><button class="secondary" id="demo">Take a quick tour <svg class="icon"><use href="#i-arrow"/></svg></button></div><div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Choose a PDF or drop one here"><div class="fileart"><i></i><i></i><i></i></div><div><h3>Good reading starts here.</h3><p>Drop a PDF anywhere, or choose one from your device.<br>Scanned pages stay here unless you pair an OCR host.</p></div></div><div class="features"><div><svg class="icon"><use href="#i-bookmark"/></svg><h3>Right where you left off.</h3><p>A red ribbon remembers the exact point. Not just the page.</p></div><div><svg class="icon"><use href="#i-highlight"/></svg><h3>Make it yours.</h3><p>Highlight a thought. Write a note. Sketch in the margins.</p></div><div><svg class="icon"><use href="#i-shield"/></svg><h3>Quietly, completely local.</h3><p>No cloud, no account. Take your notes with you as a simple file.</p></div></div><div class="welcomefoot"><span>DESIGNED FOR THE LONG READ</span><span>PDFs, without the noise.</span></div></section><div id="pages" hidden></div><article id="flow" hidden aria-label="Reflowed book text"></article></div>
+<div id="reader" class="reader" tabindex="0" aria-label="PDF reading surface"><section id="welcome" class="welcome"><div class="eyebrow">Less friction. More reading.</div><h1>Pick up a document.<br><em>Get lost in the ideas.</em></h1><p class="intro">A thoughtful home for your PDFs. Read at your pace, leave a little color, and find your way back to the exact line.</p><div class="heroactions"><button class="primary" id="welcomeOpen"><svg class="icon"><use href="#i-plus"/></svg>Open a PDF</button><button class="secondary" id="demo">Take a quick tour <svg class="icon"><use href="#i-arrow"/></svg></button></div><div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Choose a PDF or drop one here"><div class="fileart"><i></i><i></i><i></i></div><div><h3>Good reading starts here.</h3><p>Drop a PDF anywhere, or choose one from your device.<br>Pages stay here unless you enable online scan recognition.</p></div></div><div class="features"><div><svg class="icon"><use href="#i-bookmark"/></svg><h3>Right where you left off.</h3><p>A red ribbon remembers the exact point. Not just the page.</p></div><div><svg class="icon"><use href="#i-highlight"/></svg><h3>Make it yours.</h3><p>Highlight a thought. Write a note. Sketch in the margins.</p></div><div><svg class="icon"><use href="#i-shield"/></svg><h3>Quietly, completely local.</h3><p>No cloud, no account. Take your notes with you as a simple file.</p></div></div><div class="welcomefoot"><span>DESIGNED FOR THE LONG READ</span><span>PDFs, without the noise.</span></div></section><div id="pages" hidden></div><article id="flow" hidden aria-label="Reflowed book text"></article></div>
 <div id="dock" class="dock" role="toolbar" aria-label="Annotation tools" hidden><button data-tool="select" title="Select text (V)" aria-label="Select text" aria-pressed="true"><svg class="icon"><use href="#i-select"/></svg></button><button data-tool="bookmark" title="Place red ribbon (B)" aria-label="Place red ribbon" aria-pressed="false"><svg class="icon"><use href="#i-bookmark"/></svg></button><button data-tool="highlight" title="Highlight selected text (H)" aria-label="Highlight text" aria-pressed="false"><svg class="icon"><use href="#i-highlight"/></svg></button><button data-tool="underline" title="Underline selected text (U)" aria-label="Underline text" aria-pressed="false"><svg class="icon"><use href="#i-underline"/></svg></button><button data-tool="note" title="Place a note (N)" aria-label="Place note" aria-pressed="false"><svg class="icon"><use href="#i-note"/></svg></button><button data-tool="ink" title="Draw ink (D)" aria-label="Draw ink" aria-pressed="false"><svg class="icon"><use href="#i-ink"/></svg></button><button id="shapeTool" title="Shapes and straight lines" aria-label="Shapes and straight lines" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="11" rx="1"/><circle cx="16" cy="16" r="5"/></svg></button><button id="markStyle" title="Style for new marks" aria-label="Style for new marks"><svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"/></svg></button><input id="color" type="color" value="#eebd49" aria-label="Annotation color"><span class="divider"></span><button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="icon"><use href="#i-undo"/></svg></button></div><div class="progress" id="progress"></div><footer class="statusbar"><span id="status">A quieter way to read.</span><span id="saveStatus">Private · On your device</span></footer></main></div>
 <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden><input id="importInput" type="file" accept="application/json,.json" hidden><div id="toast" class="toast" role="status" aria-live="polite"></div>
 <dialog id="noteDialog"><form method="dialog"><div class="eyebrow">A thought worth keeping</div><h2 id="noteTitle">Leave a note.</h2><textarea id="noteText" aria-label="Note text" maxlength="20000" placeholder="What caught your attention?"></textarea><div class="buttons"><button value="cancel">Cancel</button><button class="primary" value="save">Save note</button></div></form></dialog>
-<dialog id="menuDialog"><div class="eyebrow">Your document, your way</div><h2>Take it with you.</h2><p>Save an editable backup of your ribbons, notes, highlights, and ink.</p><div style="display:grid;gap:8px"><button class="secondary" id="exportJson">Export marks & reading state · JSON</button><button class="secondary" id="importJson">Import marks · JSON</button><button class="secondary" id="exportPdf">Export annotated copy · PDF</button><button class="secondary" id="originalPdf">Download original PDF</button><button class="secondary" id="ocrOptions">Scan recognition</button><button class="secondary" id="help">Keyboard shortcuts & privacy</button></div><div class="buttons"><button onclick="this.closest('dialog').close()">Done</button></div></dialog>
-<dialog id="helpDialog"><h2>A few small shortcuts.</h2><div id="helpGrid"></div><p style="margin-top:24px">PDFs are processed locally. Pairing a scan recognition host sends scanned page images to that host. Browser storage can be cleared or evicted: export JSON backups for anything important.</p><p>Text tools require a PDF with a text layer; paired scan recognition adds search and Comfort text for scanned pages. Exported PDF marks are flattened visual marks, not editable PDF comments. The original file is never changed.</p><div class="buttons"><button onclick="this.closest('dialog').close()">Got it</button></div></dialog>
+<dialog id="menuDialog"><div class="eyebrow">Your document, your way</div><h2>Take it with you.</h2><p>Save an editable backup of your ribbons, notes, highlights, and ink.</p><div style="display:grid;gap:8px"><button class="secondary" id="exportJson">Export marks & reading state · JSON</button><button class="secondary" id="importJson">Import marks · JSON</button><button class="secondary" id="exportPdf">Export annotated copy · PDF</button><button class="secondary" id="originalPdf">Download original PDF</button><button class="secondary" id="ownerOpen">OCR host controls</button><button class="secondary" id="ocrOptions">Scan recognition</button><button class="secondary" id="help">Keyboard shortcuts & privacy</button></div><div class="buttons"><button onclick="this.closest('dialog').close()">Done</button></div></dialog>
+<dialog id="helpDialog"><h2>A few small shortcuts.</h2><div id="helpGrid"></div><p style="margin-top:24px">PDFs are processed locally. Online scan recognition sends scanned page images to the destination shown when you enable it for a PDF. Browser storage can be cleared or evicted: export JSON backups for anything important.</p><p>Text tools require a PDF with a text layer; scan recognition adds search and Comfort text for scanned pages. Exported PDF marks are flattened visual marks, not editable PDF comments. The original file is never changed.</p><div class="buttons"><button onclick="this.closest('dialog').close()">Got it</button></div></dialog>
 <dialog id="shapeDialog"><div class="eyebrow">A little more precision</div><h2>Make your mark.</h2><div class="shapegrid"><button data-shape="line">╱ Straight line</button><button data-shape="arrow">↗ Arrow</button><button data-shape="rectangle">▭ Rectangle</button><button data-shape="ellipse">◯ Ellipse</button></div><p style="margin-top:20px">Drag on the PDF. Hold Shift for a square, circle, or a line snapped to 45°.</p><div class="buttons"><button onclick="this.closest('dialog').close()">Cancel</button></div></dialog>
 <dialog id="styleDialog"><form method="dialog"><div class="eyebrow" id="styleContext">Your personal palette</div><h2 id="styleTitle">Style your marks.</h2><label class="field">Color<input id="styleColor" type="color" value="#eebd49"></label><label class="field">Opacity<span><input id="styleOpacity" type="range" min="5" max="100" value="90"><output id="opacityValue">90%</output></span></label><label class="field" id="widthField">Stroke width<span><input id="styleWidth" type="range" min="0.5" max="16" step="0.5" value="2"><output id="widthValue">2 pt</output></span></label><label class="field" id="fillField">Fill closed shape<input id="styleFill" type="checkbox"></label><div class="style-sample"><svg viewBox="0 0 300 56"><path id="stylePreview" d="M 20 38 Q 80 0 135 30 T 280 20" fill="none" stroke="#eebd49" stroke-width="2"/></svg></div><p id="styleHint" style="margin-top:16px">Applies to new marks made with the current tool.</p><div class="buttons"><button value="cancel">Cancel</button><button value="save" class="primary">Save style</button></div></form></dialog>
 <dialog id="readingDialog"><div class="eyebrow">Settle into the story</div><h2>A view that feels right.</h2><label class="field">Reading view<select id="readingMode"><option value="pdf">Original PDF</option><option value="text">Comfort text</option></select></label><label class="field">Paper tone<select id="paperTone"><option value="paper">Paper</option><option value="sepia">Warm sepia</option><option value="night">Night</option></select></label><label class="field">Text size<span><input id="readSize" type="range" min="16" max="32" value="21"><output id="readSizeValue">21 px</output></span></label><label class="field">Typeface<select id="readFont"><option value="serif">Book serif</option><option value="sans">Clean sans</option></select></label><label class="field">Line spacing<select id="readLeading"><option value="1.5">Compact</option><option value="1.8">Relaxed</option><option value="2.1">Airy</option></select></label><label class="field">Text width<select id="readWidth"><option value="520">Narrow</option><option value="660">Balanced</option><option value="820">Wide</option></select></label><label class="field">Distraction-free reading<input type="checkbox" id="readFocus"></label><p>Comfort text wraps to your screen. Font settings apply to that view. Illustrations fit between paragraphs. Extraction follows the PDF’s text order; complex columns and tables still need checking. Original PDF stays available for comparison and annotation.</p><div class="buttons"><button id="fullscreen" class="secondary">Fullscreen</button><button id="applyReading" class="primary">Apply & read</button></div></dialog>
-<dialog id="ocrDialog"><h2>Scan recognition</h2><p>Pair with a host you trust to send images of scanned pages as you read. Recognized text is saved in this browser. Pairing ends when you open another document.</p><form id="ocrForm"><label class="field">Host address<input id="ocrAddress" type="url" required placeholder="https://your-host"></label><label class="field">Pairing key<input id="ocrToken" type="password" required autocomplete="off"></label><p id="ocrState" role="status">Page sharing is off.</p><div class="buttons"><button type="button" onclick="this.closest('dialog').close()">Close</button><button id="ocrStop" type="button" hidden>Stop sharing</button><button class="primary" type="submit">Pair for this PDF</button></div></form></dialog>
+<dialog id="ownerDialog"><h2>OCR host controls</h2><p>Start or stop recognition on a phone that has remote standby enabled. Keep your private key file. Your phone needs only the public key.</p><div class="buttons"><button id="ownerGenerate">Create owner key</button><button id="ownerLoad">Load owner key</button><button id="ownerForget" hidden>Forget key</button></div><input type="file" id="ownerFile" accept=".jwk,.json,application/json" hidden><div id="ownerPublicArea" hidden><label for="ownerPublic">Public key for the phone</label><textarea id="ownerPublic" readonly rows="2"></textarea><button id="ownerCopy">Copy public key</button></div><label class="field">Phone tunnel URL<input type="url" id="ownerUrl" placeholder="https://your-phone-host"></label><p role="status" id="ownerStatus">Create or load your owner key to use remote controls.</p><div class="buttons"><button data-owner-action="start" disabled>Start OCR</button><button data-owner-action="stop" disabled>Stop OCR</button><button data-owner-action="status" disabled>Check status</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
+<dialog id="ocrDialog"><h2>Online scan recognition</h2><p>To make scanned pages searchable, this reader can send an image of the current page and the next page to the service shown below. The service receives page contents. Text results stay on this device.</p><p>Destination: <strong id="ocrDestination"></strong></p><div id="ocrLogin" hidden><label class="field">Reader name<input id="ocrName" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></label><label class="field">Reader password<input id="ocrPassword" type="password" autocomplete="off" maxlength="500"></label><p>Use the name and password issued by the service owner. Sign-in lasts until this tab closes or reloads.</p></div><p id="ocrAccount" hidden></p><p id="ocrState" role="status">Page sharing is off.</p><div class="buttons"><button type="button" onclick="this.closest('dialog').close()">Close</button><button id="ocrSignout" type="button" hidden>Sign out</button><button id="ocrStop" type="button" hidden>Turn off</button><button id="ocrEnable" class="primary" type="button" disabled>Enable for this PDF</button></div></dialog>
 <script type="module">
 /* Free DF Reader. App code MIT. Bundled PDF.js Apache-2.0; pdf-lib MIT. */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -46,18 +47,28 @@ try{db=await new Promise((resolve,reject)=>{let r=indexedDB.open('free-df-reader
 try{let prefs=JSON.parse(localStorage.getItem('df-reading-prefs')||'null');if(prefs)Object.assign(S.prefs,prefs);S.styles=JSON.parse(localStorage.getItem('df-toolstyles')||'{}');S.prefs.mode='pdf';applyAppearance();document.body.classList.toggle('dark',localStorage.getItem('df-theme')==='dark')}catch{}
 await sidebar();status('Ready when you are.');
 }catch(e){bootError=e;status('Could not load PDF engine.');toast('PDF engine could not start. Use the offline folder with START-READER.cmd. '+e.message)}}
-// Document OCR stays off until this open document is explicitly paired.
-const ocr = {host:null, busy:null, timer:0, readerId:uid(), retryAt:0};
+// A reader must authorize the displayed destination for each open PDF.
+const ocr = {host:null, account:null, signing:null, candidate:null, discovery:null, busy:null, timer:0, readerId:uid(), retryAt:0};
 function ocrLabel(message) {
   $('#ocrState').textContent=message;
+  const origin=ocr.candidate?.origin || (ocr.host && ocr.host.base);
+  const signedIn=Boolean(origin && ocr.account?.origin===origin);
   $('#ocrStop').hidden=!ocr.host;
+  $('#ocrLogin').hidden=!ocr.candidate || signedIn;
+  $('#ocrAccount').hidden=!signedIn;
+  $('#ocrAccount').textContent=signedIn?'Signed in as '+ocr.account.name:'';
+  $('#ocrSignout').hidden=!signedIn;
+  $('#ocrEnable').textContent=signedIn?'Enable for this PDF':'Sign in & enable for this PDF';
+  $('#ocrEnable').disabled=Boolean(ocr.host || ocr.signing)||!ocr.candidate;
 }
 function stopOcr(message='Page sharing is off.') {
   clearTimeout(ocr.timer);
   ocr.host=null;
+  ocr.signing?.abort();ocr.signing=null;
+  $('#ocrPassword').value='';
   ocr.busy?.controller.abort();
   ocr.retryAt=0;
-  $('#ocrToken').value='';
+  ocr.discovery?.abort();ocr.discovery=null;ocr.candidate=null;
   $('#docSubtitle').textContent=S.pdf?S.pdf.numPages+' pages · Your private reading copy':'Everything stays with you.';
   ocrLabel(message);
 }
@@ -140,14 +151,15 @@ async function runOcr() {
       controller.signal.throwIfAborted();
       ocrLabel('Recognizing page '+number+'…');
       timeout=setTimeout(()=>{timedOut=true;controller.abort()},45000);
-      const response=await fetch(host.url,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',headers:{'Content-Type':image.blob.type,Authorization:'Bearer '+host.token,'X-Reader-Id':ocr.readerId,'X-Priority':number===anchor?'visible':'prefetch'},body:image.blob,signal:controller.signal});
+      const response=await fetch(host.url,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',headers:{'Content-Type':image.blob.type,Authorization:host.authorization,'X-Reader-Id':ocr.readerId,'X-Priority':number===anchor?'visible':'prefetch'},body:image.blob,signal:controller.signal});
+      if(response.status===401 || response.status===403){if(host===ocr.host)ocr.account=null;throw Error('Reader access was rejected. Sign in again or ask the service owner for access.')}
       if(response.status===429 || response.status===503) {
         const seconds=Number(response.headers.get('Retry-After'));
         ocr.retryAt=Date.now()+(seconds>0?clamp(seconds,1,120):5)*1000;
         ocrLabel('Host is busy. Waiting for another turn.');
         break;
       }
-      if(!response.ok) throw Error('Host returned '+response.status+'. Check the address and pairing key.');
+      if(!response.ok) throw Error('Online scan recognition is unavailable ('+response.status+').');
       const result=checkedOcr(await response.json(),image);
       controller.signal.throwIfAborted();
       if(host!==ocr.host || docId!==S.id) break;
@@ -165,7 +177,7 @@ async function runOcr() {
     }
   } catch(error) {
     if(host===ocr.host && (!controller.signal.aborted || timedOut)) {
-      const message=timedOut?'OCR host timed out.':error.message;
+      const message=timedOut?'Online scan recognition timed out.':error instanceof TypeError?'The OCR service could not be reached. Check your connection.':error.message;
       stopOcr(message+' Open Scan recognition to reconnect.');
       toast(message+' Page sharing paused.');
     }
@@ -199,30 +211,210 @@ function paintOcrHit(page) {
     hit.scroll=false;
   }
 }
-$('#ocrOptions').onclick=()=>{
+function parseOcrEndpoint(value) {
+  if(typeof value!=='string' || !value.trim())throw Error('The OCR tunnel address has not been configured.');
+  const url=new URL(value);
+  const path=url.pathname;
+  const local=url.protocol==='http:' && location.protocol==='http:' && ['localhost','127.0.0.1','[::1]'].includes(location.hostname) && url.hostname===location.hostname;
+  if((url.protocol!=='https:'&&!local)||url.username||url.password||url.search||url.hash||path!=='/')throw Error('Enter the HTTPS device URL shown on the phone.');
+  return {base:url.origin};
+}
+function linkedOcrEndpoint(hash=location.hash) {
+  const params=new URLSearchParams(hash.slice(1));
+  if(!params.has('host'))return null;
+  const values=params.getAll('host');
+  if(values.length!==1 || [...params.keys()].some(k=>k!=='host') || !/^https:\/\/[^/?#@\\\s]+\/?$/i.test(values[0]))throw Error('This reader link must contain one HTTPS tunnel origin.');
+  return parseOcrEndpoint(values[0]);
+}
+async function discoverOcrEndpoint(signal) {
+  const link=linkedOcrEndpoint();
+  if(link)return link;
+  const path=location.protocol==='file:'?'https://godfather38.github.io/Free-DF-Reader/ocr-host.json':new URL('ocr-host.json',location.href);
+  const response=await fetch(path,{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal});
+  if(!response.ok)throw Error('Could not load the OCR service address.');
+  const config=await response.json();
+  return parseOcrEndpoint(config.endpoint);
+}
+const owner={key:null,publicJwk:null,deviceId:null,busy:false};
+function ownerMessage(message){$('#ownerStatus').textContent=message}
+function refreshOwner(){
+  const loaded=Boolean(owner.key);
+  $('#ownerPublic').value=loaded?JSON.stringify(owner.publicJwk):'';
+  $('#ownerPublicArea').hidden=!loaded;
+  $('#ownerForget').hidden=!loaded;
+  $('#ownerGenerate').disabled=owner.busy || loaded;
+  $('#ownerLoad').disabled=owner.busy || loaded;
+  $('#ownerUrl').disabled=owner.busy;
+  for(const button of $$('[data-owner-action]'))button.disabled=owner.busy || !loaded;
+}
+function ownerPublic(jwk){return {kty:'EC',crv:'P-256',x:jwk.x,y:jwk.y}}
+async function useOwnerKey(jwk){
+  if(jwk?.kty!=='EC' || jwk.crv!=='P-256' || !['x','y','d'].every(k=>typeof jwk[k]==='string' && /^[\w-]{43}$/.test(jwk[k])))throw Error('Choose a private P-256 owner key file.');
+  const bound=jwk.deviceUrl===undefined?null:parseOcrEndpoint(jwk.deviceUrl);
+  const canonical=JSON.stringify({crv:'P-256',kty:'EC',x:jwk.x,y:jwk.y});
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonical));
+  const id=Array.from(new Uint8Array(digest).slice(0,16),byte=>byte.toString(16).padStart(2,'0')).join('');
+  if(jwk.deviceId!==undefined && jwk.deviceId!==id)throw Error('The device ID in the key file does not match its public key.');
+  const signingJwk={...ownerPublic(jwk),d:jwk.d,key_ops:['sign'],ext:true};
+  owner.key=await crypto.subtle.importKey('jwk',signingJwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+  owner.publicJwk=ownerPublic(jwk);owner.deviceId=id;
+  if(bound && !new URLSearchParams(location.hash.slice(1)).has('host'))$('#ownerUrl').value=bound.base;
+}
+$('#ownerOpen').onclick=async()=>{
+  $('#menuDialog').close();$('#ownerDialog').showModal();refreshOwner();
+  if(!$('#ownerUrl').value) {
+    try{
+      const result=await discoverOcrEndpoint(AbortSignal.timeout(7000));
+      if(!$('#ownerUrl').value)$('#ownerUrl').value=result.base;
+    }catch{ownerMessage('Enter the HTTPS tunnel origin shown on your phone, or open a fresh reader link.')}
+  }
+};
+window.addEventListener('hashchange',event=>{
+  const before=new URLSearchParams(new URL(event.oldURL).hash.slice(1)).getAll('host');
+  const after=new URLSearchParams(location.hash.slice(1)).getAll('host');
+  if(!before.length&&!after.length)return;
+  ocr.account=null;$('#ocrName').value='';stopOcr('The reader link changed. Review the destination before enabling scan recognition.');
+  if($('#ocrDialog').open)$('#ocrDialog').close();
+  $('#ownerUrl').value='';
+  try{
+    const linked=linkedOcrEndpoint();
+    if(linked)$('#ownerUrl').value=linked.base;
+  }catch{ownerMessage('The reader link contains an invalid tunnel address.')}
+});
+$('#ownerGenerate').onclick=async()=>{
+  if(owner.key || owner.busy)return;
+  owner.busy=true;refreshOwner();
+  try{
+    const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+    const jwk=await crypto.subtle.exportKey('jwk',pair.privateKey);
+    await useOwnerKey(jwk);
+    download(JSON.stringify({...jwk,deviceId:owner.deviceId},null,2),'application/json','free-df-owner-private.jwk');
+    ownerMessage('Save the private key in a safe place. Copy only the public key below to the OCR host on your phone.');
+  }catch{ownerMessage('Could not create an owner key. Open the reader over HTTPS or localhost and try again.')}
+  finally{owner.busy=false;refreshOwner()}
+};
+$('#ownerLoad').onclick=()=>$('#ownerFile').click();
+$('#ownerFile').onchange=async()=>{
+  const file=$('#ownerFile').files[0];
+  if(!file || owner.key || owner.busy)return;
+  owner.busy=true;refreshOwner();
+  try{
+    if(file.size>16384)throw Error();
+    await useOwnerKey(JSON.parse(await file.text()));
+    ownerMessage('Owner key loaded for this tab.');
+  }catch{ownerMessage('Could not load this file. Choose your saved private P-256 JWK.')}
+  finally{$('#ownerFile').value='';owner.busy=false;refreshOwner()}
+};
+$('#ownerCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('#ownerPublic').value);ownerMessage('Public key copied. Paste it into the host on your phone.')}
+  catch{$('#ownerPublic').focus();$('#ownerPublic').select();ownerMessage('Select Copy to copy the public key.')}
+};
+$('#ownerForget').onclick=()=>{
+  if(owner.busy)return;
+  owner.key=null;owner.publicJwk=null;owner.deviceId=null;refreshOwner();ownerMessage('Owner key cleared from this tab.');
+};
+function ownerBase64(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+for(const button of $$('[data-owner-action]'))button.onclick=async()=>{
+  if(owner.busy || !owner.key)return;
+  owner.busy=true;refreshOwner();
+  const action=button.dataset.ownerAction;
+  try{
+    const {base}=parseOcrEndpoint($('#ownerUrl').value.trim());
+    const id=owner.deviceId;
+    const expires=Math.floor(Date.now()/1000)+60;
+    const nonce=ownerBase64(crypto.getRandomValues(new Uint8Array(24)));
+    const message=['freedf-control-v1',id,action,expires,nonce].join('\n');
+    const signature=ownerBase64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},owner.key,new TextEncoder().encode(message)));
+    ownerMessage('Waiting for the phone…');
+    const response=await fetch(base+'/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({deviceId:id,action,expires,nonce,signature}),credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(26000)});
+    if(response.status===401 || response.status===403)throw Error('The phone rejected the signature. Check the enrolled public key and the time on both devices.');
+    if(response.status===503 || response.status===504)throw Error('The phone did not confirm this request. Check its standby connection, then request status.');
+    if(!response.ok)throw Error('The phone tunnel returned an error ('+response.status+').');
+    const reply=await response.json();
+    if(reply.ok!==true || typeof reply.hosting!=='boolean')throw Error('The phone did not confirm its hosting state.');
+    ownerMessage(reply.hosting?'The phone reports that OCR is running.':'The phone reports that OCR is stopped.');
+  }catch(error){ownerMessage(error.name==='TimeoutError'||error instanceof TypeError?'No reply from the phone. Request status to check its state.':error.message)}
+  finally{owner.busy=false;refreshOwner()}
+};
+window.addEventListener('pagehide',()=>{owner.key=null;owner.publicJwk=null;owner.deviceId=null;$('#ownerFile').value='';refreshOwner()});
+
+$('#ocrOptions').onclick=async()=>{
   $('#menuDialog').close();
   $('#ocrDialog').showModal();
+  if(ocr.host){$('#ocrDestination').textContent=ocr.host.base;return}
+  if(!S.id){ocrLabel('Open a PDF first.');return}
+  const docId=S.id;
+  const controller=new AbortController();
+  ocr.discovery=controller;
+  ocr.candidate=null;
+  $('#ocrDestination').textContent='Looking up service…';
+  ocrLabel('Page sharing is off.');
+  const timer=setTimeout(()=>controller.abort(),10000);
+  try{
+    const endpoint=await discoverOcrEndpoint(controller.signal);
+    if(controller!==ocr.discovery || docId!==S.id)return;
+    if(ocr.account && ocr.account.origin!==endpoint.base){ocr.account=null;$('#ocrName').value=''}
+    ocr.candidate={origin:endpoint.base,docId};
+    $('#ocrDestination').textContent=endpoint.base;
+    ocrLabel('Only enable sharing if you want to send pages from this PDF to this destination.');
+  }catch{
+    if(controller===ocr.discovery){
+      $('#ocrDestination').textContent='Unavailable';
+      ocrLabel('Online scan recognition is unavailable. Check your connection and reopen this menu. Saved text is still available.');
+    }
+  }finally{clearTimeout(timer)}
 };
-$('#ocrStop').onclick=()=>stopOcr();
-$('#ocrForm').onsubmit=e=>{
-  e.preventDefault();
-  if(!S.id) return ocrLabel('Open a PDF before pairing.');
-  try {
-    const url=new URL($('#ocrAddress').value.trim());
-    if(url.username||url.password||url.search||url.hash||!['/','/ocr'].includes(url.pathname)) throw Error('Enter the HTTPS host address.');
-    if(url.protocol!=='https:' && !(url.protocol==='http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname))) throw Error('Use HTTPS or a localhost address.');
-    const token=$('#ocrToken').value.trim();
-    if(!token) throw Error('Enter the pairing key from your OCR host.');
-    stopOcr();
-    ocr.host={url:url.origin+'/ocr',token};
-    $('#docSubtitle').textContent=S.pdf.numPages+' pages · Scan recognition paired';
-    ocrLabel('Connected for this document. Scanned pages will be sent as you read.');
+$('#ocrDialog').addEventListener('close',()=>{
+  ocr.discovery?.abort();ocr.discovery=null;ocr.candidate=null;
+  ocr.signing?.abort();ocr.signing=null;$('#ocrPassword').value='';
+});
+$('#ocrStop').onclick=()=>{stopOcr();$('#ocrDialog').close()};
+$('#ocrSignout').onclick=()=>{
+  ocr.account=null;
+  $('#ocrName').value='';
+  stopOcr('Signed out. Page sharing is off.');
+  $('#ocrDialog').close();
+};
+$('#ocrEnable').onclick=async()=>{
+  const selected=ocr.candidate;
+  if(!selected || selected.docId!==S.id || !$('#ocrDialog').open || ocr.signing)return;
+  const controller=new AbortController();
+  ocr.signing=controller;
+  const timeout=setTimeout(()=>controller.abort(),12000);
+  try{
+    let account=ocr.account?.origin===selected.origin?ocr.account:null;
+    if(!account){
+      const name=$('#ocrName').value.trim(),password=$('#ocrPassword').value;
+      if(!name || name.includes(':') || !password){ocrLabel('Enter your reader name and password.');return}
+      const bytes=new TextEncoder().encode(name+':'+password);
+      account={origin:selected.origin,name,authorization:'Basic '+btoa(String.fromCharCode(...bytes))};
+    }
+    $('#ocrPassword').value='';
+    ocrLabel('Checking reader access…');
+    const response=await fetch(selected.origin+'/session',{method:'GET',headers:{Authorization:account.authorization},credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:controller.signal});
+    if(selected!==ocr.candidate || selected.docId!==S.id || !$('#ocrDialog').open)return;
+    if(response.status===401 || response.status===403){
+      ocr.account=null;ocrLabel('Reader name or password was rejected. Ask the owner if your access has changed.');return;
+    }
+    if(response.status===429){ocrLabel('Too many sign-in attempts. Wait before trying again.');return}
+    if(!response.ok || (await response.json()).ok!==true)throw Error();
+    if(controller.signal.aborted || selected!==ocr.candidate || selected.docId!==S.id || !$('#ocrDialog').open)return;
+    ocr.account=account;
+    ocr.host={base:selected.origin,url:selected.origin+'/ocr',authorization:account.authorization};
+    $('#docSubtitle').textContent=S.pdf.numPages+' pages · Online scan recognition on';
+    ocrLabel('Enabled for this PDF.');
     $('#ocrDialog').close();
     scheduleOcr();
-  } catch(error) {ocrLabel(error.message)}
+  }catch{
+    if(selected===ocr.candidate)ocrLabel('Could not verify reader access. Check your connection and try again.');
+  }finally{
+    clearTimeout(timeout);
+    if(ocr.signing===controller){ocr.signing=null;ocrLabel($('#ocrState').textContent)}
+  }
 };
+$('#ocrPassword').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();$('#ocrEnable').click()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(ocr.timer);ocr.busy?.controller.abort()}else scheduleOcr()});
-window.addEventListener('pagehide',()=>{clearTimeout(ocr.timer);ocr.busy?.controller.abort()});
+window.addEventListener('pagehide',()=>{ocr.account=null;$('#ocrName').value='';stopOcr()});
 
 let flowObserver=null,artQueue=Promise.resolve(),artURLs=[];const ready=boot();
 function transaction(store,mode,fn){return new Promise((resolve,reject)=>{if(!db)return resolve(null);let tx=db.transaction(store,mode),r=fn(tx.objectStore(store));tx.oncomplete=()=>resolve(r?.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}
