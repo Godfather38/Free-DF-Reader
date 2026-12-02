@@ -1250,7 +1250,7 @@ const scanReading=(()=>{
   const copy=action(bar,'Copy page text',()=>copyText(target()));
   const find=action(bar,'Find in book',()=>{if(innerWidth<=720)document.body.classList.add('mobileSide');document.querySelector('[data-tab=search]')?.click();document.querySelector('input[type=search]')?.focus()});
   const cancelBook=action(bar,'Stop book recognition',()=>endBook());
-  const pause=action(bar,'Pause',()=>{state.paused=state.paused===S.id?null:S.id;state.job?.controller.abort();schedule()});
+  const pause=action(bar,'Pause',()=>{state.paused=state.paused===S.id?null:S.id;state.fault=null;state.job?.controller.abort();schedule()});
   $('#reader').before(bar);
   const dialog=el('dialog');dialog.id='scanReadingDialog';
   dialog.innerHTML='<h2>Read scanned text</h2><p>Turn the words in a page image into text you can read, copy and search.</p><p id="scanPackStatus" role="status"></p><div class="scan-reading-actions"><button id="scanInstall" class="primary"></button><button id="scanExport" hidden class="secondary">Save English pack to a file</button><button id="scanImport" class="secondary">Use a downloaded language pack</button><input id="scanPackFile" type="file" accept=".bin" hidden><button id="scanUseHost" class="secondary">Use a paired phone</button><button id="scanDismiss">Close</button></div>';
@@ -1389,12 +1389,21 @@ const scanReading=(()=>{
       function script(name){const url=URL.createObjectURL(new Blob([part(name)],{type:'text/javascript'}));state.urls.push(url);return url}
       const library=await import(script('library'));
       // The installed scalar LSTM core embeds its WASM. This also works on non-SIMD devices.
-      const language=URL.createObjectURL(new Blob([part('english')],{type:'application/octet-stream'}));state.urls.push(language);
-      // Tesseract adds /eng.traineddata.gz to langPath. A fragment keeps that label on this verified local Blob.
+      // Keep the core and worker in one classic Blob. file:// workers have opaque
+      // origins and cannot reliably import a second Blob URL from the document.
+      // Tesseract.js 7 initializes object-form languages from .data instead of
+      // .code. Keep the byte-bearing loadLanguage message intact, and supply
+      // the language names only to the separate initialize operation.
+      const normalizeLanguages=`self.addEventListener('message',({data})=>{
+        if(data.action==='initialize'&&Array.isArray(data.payload.langs)){
+          data.payload.langs=data.payload.langs.map(lang=>typeof lang==='string'?lang:lang.code).join('+');
+        }
+      });\n`;
+      const workerUrl=URL.createObjectURL(new Blob([part('core'),'\n;',normalizeLanguages,part('worker')],{type:'text/javascript'}));state.urls.push(workerUrl);
       let rejectStart;
       const startupFailure=new Promise((_,reject)=>{rejectStart=reject});
-      const creating=library.default.createWorker('eng',1,{langPath:language+'#',
-        workerPath:script('worker'),workerBlobURL:false,corePath:script('core')+'#core.js',cacheMethod:'none',
+      const creating=library.default.createWorker([{code:'eng',data:part('english')}],1,{
+        workerPath:workerUrl,workerBlobURL:false,cacheMethod:'none',
         errorHandler:error=>{const fault=Error(String(error));rejectStart(fault);state.job?.fail?.(fault)}
       });
       state.worker=await Promise.race([creating,startupFailure]);
@@ -1492,7 +1501,7 @@ const scanReading=(()=>{
     if(!valid())return;
     if(page.scanHasText)bar.hidden=true;
     else if(remembered)notice(remembered.words.length?'Page '+anchor+' · Text ready':'No readable words found on page '+anchor,true,false,!remembered.words.length);
-    else notice((ocr.host?'Recognizing page '+anchor+' online…':!installed?'Page '+anchor+' is a scan':state.paused===docId?'Offline recognition paused':'Reading page '+anchor+' on this device…'),false,Boolean(ocr.host)||(installed&&state.paused!==docId));
+    else notice((ocr.host?'Recognizing page '+anchor+' online…':!installed?'Page '+anchor+' is a scan':state.paused===docId?(state.fault||'Offline recognition paused'):'Reading page '+anchor+' on this device…'),false,Boolean(ocr.host)||(installed&&state.paused!==docId));
     if(state.job || !installed || ocr.host || state.paused===docId)return;
     const job={anchor,doc,controller:new AbortController()};state.job=job;
     try{
@@ -1515,7 +1524,7 @@ const scanReading=(()=>{
         visit(n);await finished(p,recognized);
       }
     }catch(error){
-      if(!job.controller.signal.aborted && doc===S.pdf){state.paused=docId;notice('Offline recognition paused. '+error.message,false,false);toast(error.message)}
+      if(!job.controller.signal.aborted && doc===S.pdf){state.paused=docId;state.fault='Offline recognition paused. '+String(error?.message||error);notice(state.fault,false,false);toast(error.message)}
     }finally{
       state.job=null;updatePause();
       clearTimeout(state.idle);state.idle=setTimeout(()=>{if(!state.job)dispose()},45000);
