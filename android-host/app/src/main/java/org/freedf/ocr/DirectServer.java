@@ -7,7 +7,10 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class DirectServer implements Closeable {
-    interface Endpoint {Reply handle(String method,String path,Map<String,String> headers,byte[] body);}
+    interface Endpoint {
+        Reply beforeBody(String method,String path,Map<String,String> headers);
+        Reply handle(String method,String path,Map<String,String> headers,byte[] body);
+    }
     static final class Reply {
         final int status;final String body;
         Reply(int status,String body){this.status=status;this.body=body;}
@@ -90,8 +93,9 @@ final class DirectServer implements Closeable {
             if(!Arrays.asList("/health","/session","/ocr","/control").contains(path)){send(socket,new Reply(404,"{}"),origin);return;}
             if(method.equals("OPTIONS")){send(socket,new Reply(204,""),origin);return;}
             boolean post=path.equals("/ocr")||path.equals("/control");
-            if(!method.equals(post ? "POST":"GET")){send(socket,new Reply(405,"{}"),origin);return;}
-            if(path.equals("/ocr") && !headers.containsKey("authorization")){send(socket,new Reply(401,"{}"),origin);return;}
+            if(!method.equals(post ? "POST":"GET") && !(path.equals("/session")&&method.equals("DELETE"))){send(socket,new Reply(405,"{}"),origin);return;}
+            Reply denied=endpoint.beforeBody(method,path,headers);
+            if(denied!=null){send(socket,denied,origin);return;}
             byte[] payload=body(in,headers,path.equals("/ocr") ? IMAGE_LIMIT : path.equals("/control") ? 8192 : 0);
             send(socket,endpoint.handle(method,path,headers,payload),origin);
         }catch(TooLarge tooLarge){send(socket,new Reply(413,"{}"),origin);}
@@ -101,7 +105,7 @@ final class DirectServer implements Closeable {
         byte[] data=reply.body.getBytes(StandardCharsets.UTF_8);
         String cors=origin==null ? "" : "Access-Control-Allow-Origin: "+origin+"\r\nVary: Origin\r\n";
         String headers="HTTP/1.1 "+reply.status+" Response\r\nConnection: close\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n"
-            +cors+"Access-Control-Allow-Headers: Authorization, Content-Type, X-Reader-Id, X-Priority\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+            +cors+"Access-Control-Allow-Headers: Authorization, Content-Type, X-Reader-Id, X-Priority\r\nAccess-Control-Allow-Methods: GET, POST, DELETE, OPTIONS\r\n"
             +(reply.status==429 ? "Retry-After: 2\r\n":"")+"Content-Length: "+data.length+"\r\n\r\n";
         OutputStream out=socket.getOutputStream();out.write(headers.getBytes(StandardCharsets.US_ASCII));out.write(data);out.flush();
     }
@@ -111,3 +115,5 @@ final class DirectServer implements Closeable {
         clients.shutdownNow();
     }
 }
+
+

@@ -47,7 +47,7 @@ public class DirectHttpTest {
         JSONObject key=new JSONObject().put("kty","EC").put("crv","P-256")
             .put("x",url64(coord(publicKey.getW().getAffineX()))).put("y",url64(coord(publicKey.getW().getAffineY())));
         Wireless settings=new Wireless(HostProtocolTest.memory());settings.enroll(key.toString());
-        Accounts accounts=new Accounts(HostProtocolTest.memory());accounts.createAdmin("isolated test password".toCharArray());
+        Accounts accounts=new Accounts(HostProtocolTest.memory());
         String pass=accounts.issue("sample",false);
         String cred="Basic "+Base64.getEncoder().encodeToString(("sample:"+pass).getBytes(StandardCharsets.UTF_8));
         DirectApi api=new DirectApi(settings,accounts,()->new DirectApi.Recognition(){
@@ -58,8 +58,17 @@ public class DirectHttpTest {
             listener.start();int p=listener.port();
             assertEquals(200,send(p,"/health","GET",null,null,false).code);
             assertEquals(401,send(p,"/session","GET",null,null,false).code);
-            assertEquals(200,send(p,"/session","GET",null,cred,false).code);
+            String token=new JSONObject(send(p,"/session","GET",null,cred,false).body).getString("token");
+            String bearer="Bearer "+token;
+            assertEquals(200,send(p,"/session","GET",null,bearer,false).code);
             assertEquals(401,send(p,"/ocr","POST",new byte[]{1},null,false).code);
+            // A caller with plausible headers and invalid credentials receives 401 before sending a byte of its page.
+            try(Socket stalled=new Socket("127.0.0.1",p)){
+                stalled.setSoTimeout(1500);
+                stalled.getOutputStream().write(("POST /ocr HTTP/1.1\r\nHost: localhost\r\nAuthorization: Basic ZmFrZTpiYWQ=\r\nContent-Length: 65536\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                String statusLine=new BufferedReader(new InputStreamReader(stalled.getInputStream(),StandardCharsets.US_ASCII)).readLine();
+                assertTrue(statusLine,statusLine.startsWith("HTTP/1.1 401"));
+            }
             assertEquals(503,send(p,"/ocr","POST",new byte[]{1},cred,false).code);
             assertEquals(401,send(p,"/control","POST","{}".getBytes(),cred,false).code);
             for(String action:new String[]{"start","status","stop","status"}){
@@ -68,10 +77,14 @@ public class DirectHttpTest {
                 Response success=send(p,"/control","POST",data,null,true);
                 assertEquals(200,success.code);assertEquals(settings.hosting(),new JSONObject(success.body).getBoolean("running"));
                 assertEquals(401,send(p,"/control","POST",data,null,false).code);
-                if(action.equals("start"))assertEquals(200,send(p,"/ocr","POST",new byte[]{1,2},cred,true).code);
+                if(action.equals("start"))assertEquals(200,send(p,"/ocr","POST",new byte[]{1,2},bearer,true).code);
             }
             assertEquals(503,send(p,"/ocr","POST",new byte[]{1},cred,false).code);
+            assertEquals(200,send(p,"/session","DELETE",null,bearer,false).code);
+            assertEquals(401,send(p,"/session","GET",null,bearer,false).code);
             accounts.revoke("sample");assertEquals(401,send(p,"/session","GET",null,cred,false).code);
         }finally{api.close();}
     }
 }
+
+

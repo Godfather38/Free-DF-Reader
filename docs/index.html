@@ -30,7 +30,7 @@ body{--paper:#fff;--paper-ink:#29352e;--read-font:Georgia,serif;--read-size:21px
 <dialog id="styleDialog"><form method="dialog"><div class="eyebrow" id="styleContext">Your personal palette</div><h2 id="styleTitle">Style your marks.</h2><label class="field">Color<input id="styleColor" type="color" value="#eebd49"></label><label class="field">Opacity<span><input id="styleOpacity" type="range" min="5" max="100" value="90"><output id="opacityValue">90%</output></span></label><label class="field" id="widthField">Stroke width<span><input id="styleWidth" type="range" min="0.5" max="16" step="0.5" value="2"><output id="widthValue">2 pt</output></span></label><label class="field" id="fillField">Fill closed shape<input id="styleFill" type="checkbox"></label><div class="style-sample"><svg viewBox="0 0 300 56"><path id="stylePreview" d="M 20 38 Q 80 0 135 30 T 280 20" fill="none" stroke="#eebd49" stroke-width="2"/></svg></div><p id="styleHint" style="margin-top:16px">Applies to new marks made with the current tool.</p><div class="buttons"><button value="cancel">Cancel</button><button value="save" class="primary">Save style</button></div></form></dialog>
 <dialog id="readingDialog"><div class="eyebrow">Settle into the story</div><h2>A view that feels right.</h2><label class="field">Reading view<select id="readingMode"><option value="pdf">Original PDF</option><option value="text">Comfort text</option></select></label><label class="field">Paper tone<select id="paperTone"><option value="paper">Paper</option><option value="sepia">Warm sepia</option><option value="night">Night</option></select></label><label class="field">Text size<span><input id="readSize" type="range" min="16" max="32" value="21"><output id="readSizeValue">21 px</output></span></label><label class="field">Typeface<select id="readFont"><option value="serif">Book serif</option><option value="sans">Clean sans</option></select></label><label class="field">Line spacing<select id="readLeading"><option value="1.5">Compact</option><option value="1.8">Relaxed</option><option value="2.1">Airy</option></select></label><label class="field">Text width<select id="readWidth"><option value="520">Narrow</option><option value="660">Balanced</option><option value="820">Wide</option></select></label><label class="field">Distraction-free reading<input type="checkbox" id="readFocus"></label><p>Comfort text wraps to your screen. Font settings apply to that view. Illustrations fit between paragraphs. Extraction follows the PDF’s text order; complex columns and tables still need checking. Original PDF stays available for comparison and annotation.</p><div class="buttons"><button id="fullscreen" class="secondary">Fullscreen</button><button id="applyReading" class="primary">Apply & read</button></div></dialog>
 <dialog id="ownerDialog"><h2>OCR host controls</h2><p>Start or stop recognition on a phone that has remote standby enabled. Keep your private key file. Your phone needs only the public key.</p><div class="buttons"><button id="ownerGenerate">Create owner key</button><button id="ownerLoad">Load owner key</button><button id="ownerForget" hidden>Forget key</button></div><input type="file" id="ownerFile" accept=".jwk,.json,application/json" hidden><div id="ownerPublicArea" hidden><label for="ownerPublic">Public key for the phone</label><textarea id="ownerPublic" readonly rows="2"></textarea><button id="ownerCopy">Copy public key</button></div><label class="field">Phone tunnel URL<input type="url" id="ownerUrl" placeholder="https://your-phone-host"></label><p role="status" id="ownerStatus">Create or load your owner key to use remote controls.</p><div class="buttons"><button data-owner-action="start" disabled>Start OCR</button><button data-owner-action="stop" disabled>Stop OCR</button><button data-owner-action="status" disabled>Check status</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
-<dialog id="ocrDialog"><h2>Online scan recognition</h2><p>To make scanned pages searchable, this reader can send an image of the current page and the next page to the service shown below. The service receives page contents. Text results stay on this device.</p><p>Destination: <strong id="ocrDestination"></strong></p><div id="ocrLogin" hidden><label class="field">Reader name<input id="ocrName" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></label><label class="field">Reader password<input id="ocrPassword" type="password" autocomplete="off" maxlength="500"></label><p>Use the name and password issued by the service owner. Sign-in lasts until this tab closes or reloads.</p></div><p id="ocrAccount" hidden></p><p id="ocrState" role="status">Page sharing is off.</p><div class="buttons"><button type="button" onclick="this.closest('dialog').close()">Close</button><button id="ocrSignout" type="button" hidden>Sign out</button><button id="ocrStop" type="button" hidden>Turn off</button><button id="ocrEnable" class="primary" type="button" disabled>Enable for this PDF</button></div></dialog>
+<dialog id="ocrDialog"><h2>Online scan recognition</h2><p>To make scanned pages searchable, this reader can send an image of the current page and the next page to the service shown below. The service receives page contents. Text results stay on this device.</p><p>Destination: <strong id="ocrDestination"></strong></p><div id="ocrLogin" hidden><label class="field">Reader name<input id="ocrName" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></label><label class="field">Reader password<input id="ocrPassword" type="password" autocomplete="off" maxlength="500"></label><p>Use the name and password issued by the service owner. This browser remembers your sign-in for this service. Sign out to remove it on this device.</p></div><p id="ocrAccount" hidden></p><p id="ocrState" role="status">Page sharing is off.</p><div class="buttons"><button type="button" onclick="this.closest('dialog').close()">Close</button><button id="ocrSignout" type="button" hidden>Sign out</button><button id="ocrStop" type="button" hidden>Turn off</button><button id="ocrEnable" class="primary" type="button" disabled>Enable for this PDF</button></div></dialog>
 <script type="module">
 /* Free DF Reader. App code MIT. Bundled PDF.js Apache-2.0; pdf-lib MIT. */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -49,6 +49,30 @@ await sidebar();status('Ready when you are.');
 }catch(e){bootError=e;status('Could not load PDF engine.');toast('PDF engine could not start. Use the offline folder with START-READER.cmd. '+e.message)}}
 // A reader must authorize the displayed destination for each open PDF.
 const ocr = {host:null, account:null, signing:null, candidate:null, discovery:null, busy:null, timer:0, readerId:uid(), retryAt:0};
+const sessionKey=origin=>'ocr-reader-v1:'+origin;
+const sessionUpdates=typeof BroadcastChannel==='function'?new BroadcastChannel('free-df-reader-signout'):null;
+sessionUpdates?.addEventListener('message',event=>{
+  const lost=event.data;
+  if(lost?.origin===ocr.account?.origin && lost?.tag && lost.tag===ocr.account.tag){
+    ocr.account=null;stopOcr('Your reader session ended. Page sharing is off.');
+    if($('#ocrDialog').open)$('#ocrDialog').close();
+  }
+});
+async function forgetReader(account){
+  if(!account)return;
+  if(ocr.account?.token===account.token)ocr.account=null;
+  sessionUpdates?.postMessage({origin:account.origin,tag:account.tag});
+  await transaction('states','readwrite',store=>{
+    const request=store.get(sessionKey(account.origin));
+    request.onsuccess=()=>{if(request.result?.token===account.token)store.delete(sessionKey(account.origin))};
+  });
+}
+async function returningReader(origin){
+  const record=(db?await get('states',sessionKey(origin)).catch(()=>null):null) || (ocr.account?.origin===origin?ocr.account:null);
+  if(record?.origin!==origin || typeof record.token!=='string')return null;
+  if(record.expires<=Date.now()/1000){await forgetReader(record);return null}
+  return record;
+}
 function ocrLabel(message) {
   $('#ocrState').textContent=message;
   const origin=ocr.candidate?.origin || (ocr.host && ocr.host.base);
@@ -152,7 +176,7 @@ async function runOcr() {
       ocrLabel('Recognizing page '+number+'…');
       timeout=setTimeout(()=>{timedOut=true;controller.abort()},45000);
       const response=await fetch(host.url,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',headers:{'Content-Type':image.blob.type,Authorization:host.authorization,'X-Reader-Id':ocr.readerId,'X-Priority':number===anchor?'visible':'prefetch'},body:image.blob,signal:controller.signal});
-      if(response.status===401 || response.status===403){if(host===ocr.host)ocr.account=null;throw Error('Reader access was rejected. Sign in again or ask the service owner for access.')}
+      if(response.status===401 || response.status===403){if(host===ocr.host)await forgetReader(host.account);throw Error('Reader access was rejected. Sign in again or ask the service owner for access.')}
       if(response.status===429 || response.status===503) {
         const seconds=Number(response.headers.get('Retry-After'));
         ocr.retryAt=Date.now()+(seconds>0?clamp(seconds,1,120):5)*1000;
@@ -354,6 +378,9 @@ $('#ocrOptions').onclick=async()=>{
     const endpoint=await discoverOcrEndpoint(controller.signal);
     if(controller!==ocr.discovery || docId!==S.id)return;
     if(ocr.account && ocr.account.origin!==endpoint.base){ocr.account=null;$('#ocrName').value=''}
+    const saved=await returningReader(endpoint.base);
+    if(controller!==ocr.discovery || docId!==S.id)return;
+    ocr.account=saved;
     ocr.candidate={origin:endpoint.base,docId};
     $('#ocrDestination').textContent=endpoint.base;
     ocrLabel('Only enable sharing if you want to send pages from this PDF to this destination.');
@@ -369,11 +396,19 @@ $('#ocrDialog').addEventListener('close',()=>{
   ocr.signing?.abort();ocr.signing=null;$('#ocrPassword').value='';
 });
 $('#ocrStop').onclick=()=>{stopOcr();$('#ocrDialog').close()};
-$('#ocrSignout').onclick=()=>{
-  ocr.account=null;
-  $('#ocrName').value='';
-  stopOcr('Signed out. Page sharing is off.');
+$('#ocrSignout').onclick=async()=>{
+  const account=ocr.account;
+  stopOcr('Signing out…');$('#ocrName').value='';
   $('#ocrDialog').close();
+  if(!account)return;
+  const removal=forgetReader(account).then(()=>true,()=>false);
+  let remote=false;
+  try{
+    const response=await fetch(account.origin+'/session',{method:'DELETE',headers:{Authorization:'Bearer '+account.token},credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(7000)});
+    remote=response.ok||response.status===401||response.status===403;
+  }catch{/* This device can forget a session even if its host cannot be reached. */}
+  const local=await removal;
+  toast(local?(remote?'Signed out.':'Signed out on this device. The host could not confirm revocation.'):'Clear this site’s storage to finish removing the saved session.');
 };
 $('#ocrEnable').onclick=async()=>{
   const selected=ocr.candidate;
@@ -382,25 +417,37 @@ $('#ocrEnable').onclick=async()=>{
   ocr.signing=controller;
   const timeout=setTimeout(()=>controller.abort(),12000);
   try{
-    let account=ocr.account?.origin===selected.origin?ocr.account:null;
-    if(!account){
-      const name=$('#ocrName').value.trim(),password=$('#ocrPassword').value;
+    const previous=ocr.account?.origin===selected.origin?ocr.account:null;
+    let name=previous?.name,authorization;
+    if(previous){
+      authorization='Bearer '+previous.token;
+    }else{
+      name=$('#ocrName').value.trim();
+      const password=$('#ocrPassword').value;
       if(!name || name.includes(':') || !password){ocrLabel('Enter your reader name and password.');return}
       const bytes=new TextEncoder().encode(name+':'+password);
-      account={origin:selected.origin,name,authorization:'Basic '+btoa(String.fromCharCode(...bytes))};
+      authorization='Basic '+btoa(String.fromCharCode(...bytes));
     }
     $('#ocrPassword').value='';
     ocrLabel('Checking reader access…');
-    const response=await fetch(selected.origin+'/session',{method:'GET',headers:{Authorization:account.authorization},credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:controller.signal});
+    const response=await fetch(selected.origin+'/session',{method:'GET',headers:{Authorization:authorization},credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:controller.signal});
     if(selected!==ocr.candidate || selected.docId!==S.id || !$('#ocrDialog').open)return;
     if(response.status===401 || response.status===403){
-      ocr.account=null;ocrLabel('Reader name or password was rejected. Ask the owner if your access has changed.');return;
+      await forgetReader(previous);ocrLabel(previous?'Your session expired or was revoked. Sign in again.':'Reader name or password was rejected. Ask the owner if your access has changed.');return;
     }
     if(response.status===429){ocrLabel('Too many sign-in attempts. Wait before trying again.');return}
-    if(!response.ok || (await response.json()).ok!==true)throw Error();
+    if(!response.ok)throw Error();
+    const result=await response.json(),token=previous?.token||result.token;
+    if(result.ok!==true || typeof token!=='string' || !/^[A-Za-z0-9._~-]{24,512}$/.test(token) || !Number.isSafeInteger(result.expires) || result.expires<=Date.now()/1000)throw Error();
     if(controller.signal.aborted || selected!==ocr.candidate || selected.docId!==S.id || !$('#ocrDialog').open)return;
+    const account={id:sessionKey(selected.origin),origin:selected.origin,name,token,expires:result.expires,tag:previous?.tag||uid()};
     ocr.account=account;
-    ocr.host={base:selected.origin,url:selected.origin+'/ocr',authorization:account.authorization};
+    try{
+      if(!db)throw Error();
+      await put('states',account);
+    }catch{toast('Signed in for this tab. Browser storage could not remember your session.')}
+    if(controller.signal.aborted || selected!==ocr.candidate || selected.docId!==S.id || !$('#ocrDialog').open)return;
+    ocr.host={base:selected.origin,url:selected.origin+'/ocr',authorization:'Bearer '+token,account};
     $('#docSubtitle').textContent=S.pdf.numPages+' pages · Online scan recognition on';
     ocrLabel('Enabled for this PDF.');
     $('#ocrDialog').close();

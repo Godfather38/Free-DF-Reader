@@ -1,0 +1,8 @@
+Cloudflare Tunnel connector
+
+This APK includes the unmodified upstream cloudflared Linux ARM64 executable from release 2026.11.2. The installer extracts it as libfreedf_tunnel.so so Android can launch it from the application’s native-library directory. cloudflared is licensed under Apache License 2.0. See cloudflared-LICENSE.txt.
+
+Source: https://github.com/cloudflare/cloudflared/tree/2026.11.2
+Release: https://github.com/cloudflare/cloudflared/releases/tag/2026.11.2
+SHA-256: 04a7b7f08bce85d56b26ffe1fdbfbb21a074495a363d16f0783c40e25b5c5281
+

@@ -34,14 +34,14 @@ public class HostProtocolTest {
     private static String basic(String user,String password){
         return "Basic "+Base64.getEncoder().encodeToString((user+":"+password).getBytes(StandardCharsets.UTF_8));
     }
-    @Test public void registrationResetRevokeAndAdminIsolation() {
+    @Test public void registrationResetRevokeAndLegacyMigration() {
         SharedPreferences prefs=memory();Accounts store=new Accounts(prefs);
-        assertFalse(store.ready());assertEquals(401,store.authenticate(null).status);
-        store.createAdmin("synthetic admin password".toCharArray());
-        assertTrue(store.unlock("synthetic admin password".toCharArray()));
-        assertFalse(store.unlock("wrong password".toCharArray()));
-        assertEquals(401,store.authenticate(basic("admin","synthetic admin password")).status);
+        assertEquals(401,store.authenticate(null).status);
         String secret=store.issue("  André  ",false);
+        prefs.edit().putString("admin.hash","synthetic-old-verifier").putString("admin.salt","synthetic-old-salt").putInt("admin.fail",2).putLong("admin.retry",10).commit();
+        new Accounts(prefs);
+        assertFalse(prefs.contains("admin.hash"));assertFalse(prefs.contains("admin.salt"));
+        assertFalse(prefs.contains("admin.fail"));assertFalse(prefs.contains("admin.retry"));
         assertEquals(200,store.authenticate(basic("ANDRÉ",secret)).status);
         assertEquals("andré",store.authenticate(basic("ANDRÉ",secret)).reader);
         assertThrows(IllegalArgumentException.class,()->store.issue("ANDRÉ",false));
@@ -52,6 +52,25 @@ public class HostProtocolTest {
         store.revoke("ANDRÉ");assertEquals(401,store.authenticate(basic("andré",replacement)).status);
         for(int i=0;i<25;i++)store.authenticate(basic("nobody","bad"));
         assertEquals(429,store.authenticate(basic("nobody","bad")).status);
+    }
+    @Test public void sessionsPersistAndRevokeWithoutSavingRawPasswordsOrTokens() throws Exception {
+        SharedPreferences prefs=memory();Accounts store=new Accounts(prefs);
+        String password=store.issue("Lee",false),basic=basic("Lee",password);
+        String first=new JSONObject(store.signIn("GET",basic).body).getString("token");
+        String second=new JSONObject(store.signIn("GET",basic).body).getString("token");
+        assertNotEquals(first,second);assertFalse(prefs.getAll().toString().contains(first));
+        assertFalse(prefs.getAll().toString().contains(password));
+        Accounts reopened=new Accounts(prefs);
+        assertEquals(200,reopened.authenticate("Bearer "+first).status);
+        assertEquals(200,reopened.signIn("DELETE","Bearer "+first).status);
+        assertEquals(401,reopened.authenticate("Bearer "+first).status);
+        assertEquals(200,reopened.authenticate("Bearer "+second).status);
+        String changed=reopened.issue("Lee",true);assertEquals(401,reopened.authenticate("Bearer "+second).status);
+        List<String> tokens=new ArrayList<>();
+        for(int i=0;i<13;i++)tokens.add(new JSONObject(reopened.signIn("GET",basic("Lee",changed)).body).getString("token"));
+        int valid=0;for(String token:tokens)if(reopened.authenticate("Bearer "+token).status==200)valid++;
+        assertEquals(12,valid);
+        reopened.revoke("Lee");for(String token:tokens)assertNotEquals(200,reopened.authenticate("Bearer "+token).status);
     }
     // Generated using WebCrypto subtle.sign (P-256 SHA-256). Only the public key is retained.
     private static final String DEVICE="0123456789abcdef0123456789abcdef";
@@ -86,5 +105,7 @@ public class HostProtocolTest {
         assertEquals(Wireless.id(key()),host.device());
     }
 }
+
+
 
 

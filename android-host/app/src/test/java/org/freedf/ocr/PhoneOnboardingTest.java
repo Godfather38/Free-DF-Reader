@@ -44,14 +44,10 @@ public class PhoneOnboardingTest {
         }
         fail("Screen did not show "+text);
     }
-    @Test public void setupFileImportRelockEnrollAndRegister()throws Exception{
+    @Test public void importEnrollRegisterAndRestoreWithoutLocalPassword()throws Exception{
         ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity a=controller.get();
-        final String pass="Synthetic onboarding password!";
-        element(a,"Admin password",true).setText(pass);
-        element(a,"Confirm admin password",true).setText(pass);
-        element(a,"Create admin password",false).performClick();
-        waitFor(a,"Import owner public key");
+        assertNull(find(a.findViewById(android.R.id.content),"Admin password",true));
         element(a,"Import owner public key",false).performClick();
         assertEquals(Intent.ACTION_OPEN_DOCUMENT,Shadows.shadowOf(a).getNextStartedActivityForResult().intent.getAction());
         JSONObject key=new JSONObject().put("kty","EC").put("crv","P-256")
@@ -61,9 +57,6 @@ public class PhoneOnboardingTest {
         controller.pause();
         a.onActivityResult(701,Activity.RESULT_OK,new Intent().setData(Uri.fromFile(file)));
         controller.resume();
-        assertNotNull(element(a,"Unlock reader registration",false));
-        element(a,"Admin password",true).setText(pass);
-        element(a,"Unlock admin",false).performClick();
         waitFor(a,"Enroll this phone");
         assertEquals(key.getString("x"),new JSONObject(element(a,"Owner public JWK",true).getText().toString()).getString("x"));
         element(a,"Enroll this phone",false).performClick();
@@ -75,9 +68,21 @@ public class PhoneOnboardingTest {
         assertNotNull(element(a,"Reveal generated password",false));
         assertTrue(Accounts.get(a).readers().contains("classmate"));
         controller.pause().resume();
-        assertNotNull(element(a,"Unlock reader registration",false));
+        assertNull(find(a.findViewById(android.R.id.content),"Admin password",true));
         assertNull(find(a.findViewById(android.R.id.content),"Reveal generated password",false));
+        assertNotNull(element(a,"Copy public address",false));
+        assertNotNull(element(a,"Register and generate password",false));
+        // Discard any visible-activity fallback request before exercising the update receiver.
+        while(Shadows.shadowOf(a).getNextStartedService()!=null){}
+        RestoreStandby restore=new RestoreStandby();
+        restore.onReceive(a,new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        assertEquals("org.freedf.ocr.HostService",Shadows.shadowOf(a).getNextStartedService().getComponent().getClassName());
+        new Wireless(a).enabled(false);
+        restore.onReceive(a,new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        assertNull(Shadows.shadowOf(a).getNextStartedService());
         controller.pause().stop().destroy();
     }
 }
+
+
 

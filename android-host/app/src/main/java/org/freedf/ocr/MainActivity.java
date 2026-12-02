@@ -19,12 +19,12 @@ public final class MainActivity extends Activity {
     private static final int ENROLLMENT_FILE=701;
     private LinearLayout body;
     private TextView status;
-    private boolean unlocked;
-    private long generation;
+
+
     private String generatedPassword;
     private String generatedFor;
     private AlertDialog activeDialog;
-    private final ExecutorService passwords=Executors.newSingleThreadExecutor();
+
     private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable refresh=new Runnable() {
         @Override public void run() { if (status!=null) status.setText(HostService.status+"\n"+HostService.tunnelDescription()); handler.postDelayed(this,1000); }
@@ -56,12 +56,8 @@ public final class MainActivity extends Activity {
         input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(secret ? 256 : 48)});
         body.addView(input); return input;
     }
-    private static char[] take(EditText input) {
-        char[] chars=new char[input.length()]; input.getText().getChars(0,input.length(),chars,0); input.setText(""); return chars;
-    }
     private void draw() {
         body.removeAllViews(); status=null;
-        if (!unlocked) { showLogin(); return; }
         status=label(HostService.status);
         showWireless();
         label("Register a reader");
@@ -78,32 +74,35 @@ public final class MainActivity extends Activity {
                 accounts.revoke(user); clearIssued(); draw();
             }));
         }
-        button("Lock admin",()->{unlocked=false;clearIssued();draw();});
+
     }
     private void service(){startForegroundService(new Intent(this,HostService.class));}
+    private void showPublicAddressActions() {
+        button("Open reader",()->{
+            PhoneTunnel current=HostService.currentTunnel;
+            String addr=current==null ? "" : current.address();
+            if(addr==null || !addr.startsWith("https://")){
+                Toast.makeText(this,"Waiting for a public HTTPS address.",Toast.LENGTH_SHORT).show();return;
+            }
+            android.net.Uri url=android.net.Uri.parse("https://godfather38.github.io/Free-DF-Reader/#host="+android.net.Uri.encode(addr));
+            startActivity(new Intent(Intent.ACTION_VIEW,url));
+        });
+        button("Copy public address",()->{
+            PhoneTunnel current=HostService.currentTunnel;
+            String addr=current==null ? "" : current.address();
+            if(addr==null || !addr.startsWith("https://")){
+                Toast.makeText(this,"Waiting for a public HTTPS address.",Toast.LENGTH_SHORT).show();return;
+            }
+            getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("OCR host",addr));
+            Toast.makeText(this,"Address copied.",Toast.LENGTH_SHORT).show();
+        });
+    }
     private void showWireless() {
         if(settings.enrolled()){
             label("Device ID").setTextSize(16);
             TextView id=label(settings.device());id.setTextIsSelectable(true);
             if(settings.standby()){
-                button("Open reader",()->{
-                    PhoneTunnel current=HostService.currentTunnel;
-                    String addr=current==null ? "" : current.address();
-                    if(addr==null || !addr.startsWith("https://")){
-                        Toast.makeText(this,"Waiting for a public HTTPS address.",Toast.LENGTH_SHORT).show();return;
-                    }
-                    android.net.Uri url=android.net.Uri.parse("https://godfather38.github.io/Free-DF-Reader/#host="+android.net.Uri.encode(addr));
-                    startActivity(new Intent(Intent.ACTION_VIEW,url));
-                });
-                button("Copy public address",()->{
-                    PhoneTunnel current=HostService.currentTunnel;
-                    String addr=current==null ? "" : current.address();
-                    if(addr==null || !addr.startsWith("https://")){
-                        Toast.makeText(this,"Waiting for a public HTTPS address.",Toast.LENGTH_SHORT).show();return;
-                    }
-                    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("OCR host",addr));
-                    Toast.makeText(this,"Address copied.",Toast.LENGTH_SHORT).show();
-                });
+                showPublicAddressActions();
                 button(settings.hosting() ? "Stop OCR" : "Start OCR",()->{
                     if (!settings.prefs.edit().putBoolean("hosting",!settings.hosting()).commit())return;
                     service();draw();
@@ -140,44 +139,15 @@ public final class MainActivity extends Activity {
             if(entry.has("deviceId") && !Wireless.id(pub).equals(entry.getString("deviceId")))throw new IllegalArgumentException();
             draftOwner=new org.json.JSONObject().put("kty","EC").put("crv","P-256").put("x",pub.getString("x")).put("y",pub.getString("y")).toString();
             getSharedPreferences("ui",MODE_PRIVATE).edit().putString("pendingPublic",draftOwner).apply();
-            Toast.makeText(this,"File loaded. Unlock admin to finish enrollment.",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,"Public key loaded. Tap Enroll this phone to finish.",Toast.LENGTH_LONG).show();
         }catch(Exception invalid){Toast.makeText(this,"Choose a valid enrollment or public key file.",Toast.LENGTH_LONG).show();}
-    }
-    private void showLogin() {
-        boolean setup=!accounts.ready();
-        label(setup ? "Set your private admin password. Use at least 12 characters." : "Unlock reader registration");
-        EditText password=field("Admin password",true);
-        EditText confirm=setup ? field("Confirm admin password",true) : null;
-        TextView message=label("");
-        Button submit=button(setup ? "Create admin password" : "Unlock admin",()->{});
-        submit.setOnClickListener(v->{
-            char[] value=take(password), repeated=confirm==null ? null : take(confirm);
-            if (repeated!=null) {
-                boolean match=Arrays.equals(value,repeated); Arrays.fill(repeated,'\0');
-                if (!match) { Arrays.fill(value,'\0'); message.setText("Passwords do not match."); return; }
-            }
-            submit.setEnabled(false);
-            long current=generation;
-            passwords.execute(()->{
-                boolean ok=false; String error="Incorrect admin password.";
-                try { if (setup) {accounts.createAdmin(value);ok=true;} else ok=accounts.unlock(value); }
-                catch (IllegalArgumentException|IllegalStateException ex) {error=ex.getMessage();}
-                finally {Arrays.fill(value,'\0');}
-                final boolean accepted=ok; final String detail=error;
-                runOnUiThread(()->{
-                    if (current!=generation || isDestroyed()) return;
-                    if (accepted) {unlocked=true;draw();}
-                    else {message.setText(detail);submit.setEnabled(true);}
-                });
-            });
-        });
     }
     private void issue(String input,boolean reset) {
         try { String user=Accounts.name(input); generatedPassword=accounts.issue(user,reset); generatedFor=user; draw(); }
         catch (IllegalArgumentException|IllegalStateException problem) { Toast.makeText(this,problem.getMessage(),Toast.LENGTH_LONG).show(); }
     }
     private void reveal() {
-        if (!unlocked || generatedPassword==null) return;
+        if (generatedPassword==null) return;
         TextView value=new TextView(this); value.setText(generatedPassword); value.setTextIsSelectable(true); value.setPadding(32,24,32,24);
         activeDialog=new AlertDialog.Builder(this).setTitle("Password for "+generatedFor).setView(value).setPositiveButton("Done",(d,w)->{clearIssued();draw();}).create();
         activeDialog.show();
@@ -188,14 +158,16 @@ public final class MainActivity extends Activity {
         activeDialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     }
     private void clearIssued() {generatedPassword=null;generatedFor=null;}
-    @Override public void onResume() {super.onResume();draw();handler.post(refresh);}
+    @Override public void onResume() {super.onResume();if(HostService.currentTunnel==null)RestoreStandby.ifEnabled(this);draw();handler.post(refresh);}
     @Override public void onPause() {
-        generation++; unlocked=false; clearIssued(); handler.removeCallbacks(refresh);
+        clearIssued(); handler.removeCallbacks(refresh);
         if (activeDialog!=null) {activeDialog.dismiss();activeDialog=null;}
         body.removeAllViews(); status=null;super.onPause();
     }
-    @Override protected void onDestroy() {passwords.shutdown();super.onDestroy();}
+
 }
+
+
 
 
 

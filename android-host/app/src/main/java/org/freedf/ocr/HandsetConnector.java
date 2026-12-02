@@ -2,6 +2,10 @@ package org.freedf.ocr;
 
 import android.content.Context;
 import javax.net.ssl.*;
+import org.json.JSONObject;
+import org.json.JSONException;
+import okhttp3.*;
+import java.util.concurrent.TimeUnit;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -15,18 +19,32 @@ final class HandsetConnector implements PhoneTunnel.Launcher {
     private final Context context;
     HandsetConnector(Context context) { this.context = context; }
 
-    @Override public Process start() throws IOException {
+    @Override public Process start() throws IOException { return start((s,u)->{}); }
+    @Override public Process start(PhoneTunnel.Progress progress) throws IOException {
         File executable = new File(context.getApplicationInfo().nativeLibraryDir, "libfreedf_tunnel.so");
         if (!executable.isFile() || !executable.canExecute()) throw new IOException("Tunnel executable unavailable");
-        return launch(executable, context.getFilesDir(), trustRoots(), "http://127.0.0.1:8788");
+        progress.update("Preparing Android trust roots","");
+        return launch(executable, context.getFilesDir(), trustRoots(), "http://127.0.0.1:8788",progress);
     }
 
     // The fixture harness uses another loopback port so it never reaches an installed OCR host.
     static Process launch(File executable, File privateDirectory, File roots, String origin) throws IOException {
+        return launch(executable,privateDirectory,roots,origin,(s,u)->{});
+    }
+    static Process launch(File executable, File privateDirectory, File roots, String origin, PhoneTunnel.Progress progress) throws IOException {
+        TunnelDns dns=new TunnelDns(progress);
         List<String> args = new ArrayList<>(Arrays.asList(executable.toString(), "tunnel",
             "--no-autoupdate", "--protocol", "http2", "--metrics", "127.0.0.1:0"));
-        addEdgeAddresses(args);
-        byte[] registration = provision();
+        progress.update("Resolving public tunnel edge","");
+        addEdgeAddresses(args,dns);
+        progress.update("Registering the public HTTPS address","");
+        byte[] registration = provision(dns);
+        try {
+            String name = new JSONObject(new String(registration,StandardCharsets.UTF_8)).getJSONObject("result").getString("hostname");
+            String address = name.startsWith("https://") ? name : "https://"+name;
+            if(!PhoneTunnel.validPublicAddress(address))throw new IOException("Invalid tunnel address");
+            progress.update("Connecting phone to tunnel edge",address);
+        } catch(JSONException e){Arrays.fill(registration,(byte)0);throw new IOException("Invalid tunnel registration");}
         try {
             OneShot bootstrap = new OneShot(registration);
             try {
@@ -40,12 +58,12 @@ final class HandsetConnector implements PhoneTunnel.Launcher {
         } finally { Arrays.fill(registration, (byte)0); }
     }
 
-    static void addEdgeAddresses(List<String> args) throws IOException {
+    static void addEdgeAddresses(List<String> args, TunnelDns dns) throws IOException {
         // Android's libc resolver follows Wi-Fi, VPN and private DNS; the Linux Go binary expects /etc/resolv.conf.
         List<InetAddress> edges = new ArrayList<>();
         for (String host : Arrays.asList("region1.v2.argotunnel.com","region2.v2.argotunnel.com")) {
             try {
-                InetAddress[] candidates = InetAddress.getAllByName(host);
+                InetAddress[] candidates = dns.lookup(host).toArray(new InetAddress[0]);
                 InetAddress selected = Arrays.stream(candidates).filter(a -> a instanceof Inet4Address).findFirst()
                     .orElse(candidates.length == 0 ? null : candidates[0]);
                 if (selected != null) edges.add(selected);
@@ -83,31 +101,19 @@ final class HandsetConnector implements PhoneTunnel.Launcher {
         finally { if (temp.exists()) temp.delete(); }
     }
 
-    private static byte[] provision() throws IOException {
-        HttpsURLConnection api = (HttpsURLConnection)new URL("https://api.trycloudflare.com/tunnel").openConnection();
-        try {
-            api.setConnectTimeout(10_000);
-            api.setReadTimeout(12_000);
-            api.setInstanceFollowRedirects(false);
-            api.setUseCaches(false);
-            api.setRequestMethod("POST");
-            api.setRequestProperty("Content-Type","application/json");
-            api.setRequestProperty("User-Agent","cloudflared/2026.11.2");
-            api.setDoOutput(true);
-            api.setFixedLengthStreamingMode(0);
-            api.getOutputStream().close();
-            if (api.getResponseCode() / 100 != 2) throw new IOException("Tunnel registration unavailable");
-            if (api.getContentLength() > PROVISION_LIMIT) throw new IOException("Registration too large");
-            try (InputStream input = api.getInputStream(); ByteArrayOutputStream body = new ByteArrayOutputStream()) {
-                byte[] bytes = new byte[2048];
-                int n;
-                while ((n=input.read(bytes)) != -1) {
-                    if (body.size()+n > PROVISION_LIMIT) throw new IOException("Registration too large");
-                    body.write(bytes,0,n);
-                }
-                return body.toByteArray();
-            }
-        } finally { api.disconnect(); }
+    private static byte[] provision(TunnelDns dns) throws IOException {
+        // The custom resolver changes only address discovery. TLS, SNI, and hostname checks use the API hostname.
+        OkHttpClient client=new OkHttpClient.Builder().dns(dns::lookup)
+            .connectTimeout(6,TimeUnit.SECONDS).readTimeout(10,TimeUnit.SECONDS).callTimeout(28,TimeUnit.SECONDS)
+            .followRedirects(false).followSslRedirects(false).build();
+        Request request=new Request.Builder().url("https://api.trycloudflare.com/tunnel")
+            .header("User-Agent","cloudflared/2026.11.2")
+            .post(RequestBody.create(new byte[0],MediaType.get("application/json"))).build();
+        try(Response result=client.newCall(request).execute()){
+            if(!result.isSuccessful()||result.body()==null)throw new IOException("Tunnel registration unavailable");
+            if(result.body().contentLength()>PROVISION_LIMIT)throw new IOException("Registration too large");
+            return TunnelDns.bounded(result.body().byteStream(),PROVISION_LIMIT);
+        } finally { client.connectionPool().evictAll(); }
     }
 
     /** Single-use loopback handoff of the upstream registration to cloudflared. No OCR traffic passes here. */

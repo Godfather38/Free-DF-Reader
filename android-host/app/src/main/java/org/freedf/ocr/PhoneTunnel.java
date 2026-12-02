@@ -9,7 +9,14 @@ import java.util.regex.Pattern;
 
 /** Owns one public HTTPS tunnel to the authenticated server on this handset. */
 final class PhoneTunnel implements AutoCloseable {
-    interface Launcher { Process start() throws IOException; }
+    interface Progress { void update(String message,String verifiedUrl); }
+    interface Launcher {
+        Process start() throws IOException;
+        default Process start(Progress progress) throws IOException { return start(); }
+    }
+    static boolean validPublicAddress(String url) {
+        return url.matches("https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.trycloudflare\\.com") && !url.equals("https://api.trycloudflare.com");
+    }
     private static final Pattern ADDRESS = Pattern.compile("\\bhttps://([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\\.trycloudflare\\.com(?=[\\s/|]|$)");
     private final Launcher launcher;
     private final long retryMillis;
@@ -50,7 +57,10 @@ final class PhoneTunnel implements AutoCloseable {
                     if (closed) return;
                     status = "Opening public HTTPS tunnel";
                 }
-                current = launcher.start();
+                String[] upstreamAddress={""};
+                current = launcher.start((message,url)->{
+                    synchronized(this){if(!closed){status=message;if(validPublicAddress(url))upstreamAddress[0]=url;}}
+                });
                 synchronized (this) {
                     if (closed) return;
                     process = current;
@@ -59,10 +69,10 @@ final class PhoneTunnel implements AutoCloseable {
                 }
                 // Parse only status lines. Never forward raw connector logs to disk or Android logcat.
                 try (BufferedReader output = new BufferedReader(new InputStreamReader(current.getInputStream()))) {
-                    String candidate = "", line;
+                    String candidate = upstreamAddress[0], line;
                     while ((line = output.readLine()) != null) {
                         Matcher match = ADDRESS.matcher(line);
-                        if (line.contains("INF |") && match.find() && !match.group(1).equals("api")
+                        if (candidate.isEmpty() && line.contains("INF |") && match.find() && !match.group(1).equals("api")
                                 && line.substring(match.end()).trim().equals("|")) candidate = match.group();
                         String event = line.toLowerCase(Locale.ROOT);
                         synchronized (this) {
@@ -92,7 +102,7 @@ final class PhoneTunnel implements AutoCloseable {
                     process = null;
                     registered = false;
                     address = "";
-                    if (!closed) status = "Public tunnel unavailable. Retrying";
+                    if (!closed) status = "Retrying public tunnel (" + status + ")";
                 }
             }
             synchronized (this) { if (closed) return; }

@@ -56,6 +56,34 @@ public class PhoneTunnelTest {
         }
     }
 
+    @Test(timeout=6000) public void registrationProvidesAddressWithoutNativeBanner() throws Exception {
+        Fake process=new Fake();
+        PhoneTunnel.Launcher launcher=new PhoneTunnel.Launcher(){
+            @Override public Process start(){throw new AssertionError("Expected progress callback");}
+            @Override public Process start(PhoneTunnel.Progress progress){
+                progress.update("Connecting phone to tunnel edge","https://from-api.trycloudflare.com");
+                return process;
+            }
+        };
+        try(PhoneTunnel manager=new PhoneTunnel(launcher,20)){
+            manager.start();
+            waitUntil(()->manager.status().equals("Connecting phone to tunnel edge"));
+            assertTrue(manager.address().isEmpty());
+            process.log.println("INF Registered tunnel connection");
+            waitUntil(()->manager.address().equals("https://from-api.trycloudflare.com"));
+        }
+        assertFalse(PhoneTunnel.validPublicAddress("https://api.trycloudflare.com"));
+        assertFalse(PhoneTunnel.validPublicAddress("https://abc.trycloudflare.com.example/"));
+    }
+
+    @Test public void dnsAnswersAcceptOnlyNumericAddressRecords() throws Exception {
+        assertArrayEquals(new byte[]{(byte)198,41,(byte)192,107},TunnelDns.addressBytes("198.41.192.107",1));
+        assertNull(TunnelDns.addressBytes("256.1.1.1",1));
+        assertNull(TunnelDns.addressBytes("untrusted.example",1));
+        assertNull(TunnelDns.addressBytes("untrusted.example",5));
+        assertEquals(16,TunnelDns.addressBytes("2606:4700:4700::1111",28).length);
+    }
+
     @Test(timeout=6000) public void bootstrapServesOnlyOneCorrectCapability() throws Exception {
         byte[] fake="{\"fixture\":true}".getBytes(StandardCharsets.UTF_8);
         try(HandsetConnector.OneShot bootstrap=new HandsetConnector.OneShot(fake)){

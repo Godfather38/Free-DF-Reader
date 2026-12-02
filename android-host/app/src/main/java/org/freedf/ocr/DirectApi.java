@@ -30,13 +30,19 @@ final class DirectApi implements DirectServer.Endpoint {
             return reply(200,new JSONObject().put("ok",true).put("standby",true).put("running",engine!=null).put("hosting",engine!=null).toString());
         }catch(Exception invalid){return reply(401,"{}");}
     }
+    @Override public DirectServer.Reply beforeBody(String method,String path,Map<String,String> headers){
+        if(!path.equals("/ocr"))return null;
+        Accounts.Auth auth=accounts.authenticate(headers.get("authorization"));
+        return auth.status==200 ? null : reply(auth.status,"{\"error\":\"sign in required\"}");
+    }
     @Override public DirectServer.Reply handle(String method,String path,Map<String,String> h,byte[] bytes){
         if(path.equals("/control")&&method.equals("POST"))return control(bytes);
         if(path.equals("/health")&&method.equals("GET"))return reply(200,"{\"ok\":true}");
-        if(!(path.equals("/ocr")&&method.equals("POST")||path.equals("/session")&&method.equals("GET")))return reply(404,"{}");
+        if(path.equals("/session") && (method.equals("GET")||method.equals("DELETE")))return accounts.signIn(method,h.get("authorization"));
+        if(!(path.equals("/ocr")&&method.equals("POST")))return reply(404,"{}");
         Accounts.Auth auth=accounts.authenticate(h.get("authorization"));
         if(auth.status!=200)return reply(auth.status,"{\"error\":\"sign in required\"}");
-        if(path.equals("/session"))return reply(200,"{\"ok\":true}");
+
         Recognition worker;synchronized(this){worker=engine;}
         if(worker==null)return reply(503,"{\"error\":\"ocr stopped\"}");
         String priority=h.getOrDefault("x-priority","visible");
@@ -48,3 +54,5 @@ final class DirectApi implements DirectServer.Endpoint {
         catch(Exception error){return reply(503,"{}");}
     }
 }
+
+

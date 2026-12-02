@@ -27,7 +27,7 @@ public final class HostService extends Service {
 
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         notification("Starting wireless standby");
-        if(!accounts.ready()||!settings.enrolled()||!settings.standby()){stopSelf();return START_NOT_STICKY;}
+        if(!settings.enrolled()||!settings.standby()){stopSelf();return START_NOT_STICKY;}
         lifecycle.execute(()->{
             if(stopped)return;
             try{
@@ -49,6 +49,16 @@ public final class HostService extends Service {
         String address=current.address();
         return current.status()+(address==null||address.isEmpty()?"":"\n"+address);
     }
+    // Android's privileged service dump contains public connection state only.
+    @Override protected void dump(java.io.FileDescriptor fd,java.io.PrintWriter writer,String[] args){
+        writer.println("Free DF host: "+status);
+        PhoneTunnel current=currentTunnel;
+        if(current==null){writer.println("Tunnel: stopped");return;}
+        writer.println("Tunnel: "+current.status());
+        String publicAddress=current.address();
+        if(publicAddress!=null && publicAddress.matches("https://[a-z0-9-]+\\.trycloudflare\\.com"))
+            writer.println("Public origin: "+publicAddress);
+    }
     @Override public IBinder onBind(Intent unused){return null;}
     @Override public void onDestroy(){
         stopped=true;currentTunnel=null;
@@ -56,4 +66,6 @@ public final class HostService extends Service {
         lifecycle.shutdown();status="Standby off";super.onDestroy();
     }
 }
+
+
 

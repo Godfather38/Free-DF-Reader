@@ -17,6 +17,7 @@ async function main(){
   const password=live?process.env.OCR_TEST_PASSWORD:'fixture-'+require('node:crypto').randomUUID()+'-é';
   assert(user&&password,'Supply a named test reader account for a live test');
   const expected='Basic '+Buffer.from(user+':'+password,'utf8').toString('base64');
+  const sessions=new Set();let passwordExchanges=0,bearerChecks=0,closedSessions=0;
   const app=http.createServer((req,res)=>{
     if(req.url==='/ocr-host.json'){configRequests++;res.setHeader('Content-Type','application/json');res.writeHead(allowConfig?200:503);res.end(JSON.stringify({endpoint:configOverride||process.env.OCR_TEST_HOST||endpoint}));return}
     const file=path.join(__dirname,'dist',req.url==='/'?'index.html':decodeURIComponent(req.url));
@@ -29,7 +30,7 @@ async function main(){
   const host=http.createServer(async(req,res)=>{
     res.setHeader('Access-Control-Allow-Origin',origin);
     res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Reader-Id, X-Priority');
-    res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods','GET, POST, DELETE, OPTIONS');
     if(req.method==='OPTIONS'){res.writeHead(204).end();return}
     const route=req.url;
     if(route==='/control'){
@@ -46,13 +47,23 @@ async function main(){
       if(body.action!=='status')hosting=body.action==='start';
       res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,hosting,standby:true}));return;
     }
-    if(req.headers.authorization!==expected){res.writeHead(401).end('{}');return}
-    if(route==='/session'){res.setHeader('Content-Type','application/json');res.end('{"ok":true}');return}
-    if(denyNextPage){denyNextPage=false;res.writeHead(401).end('{}');return}
+    const credential=req.headers.authorization;
+    const issued=credential?.startsWith('Bearer ')?credential.substring(7):null;
+    const expires=Math.floor(Date.now()/1000)+3600;
+    if(route==='/session' && req.method==='GET' && credential===expected){
+      const token=require('node:crypto').randomBytes(32).toString('base64url');sessions.add(token);passwordExchanges++;
+      res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,token,expires}));return;
+    }
+    if(!sessions.has(issued)){res.writeHead(401).end('{}');return}
+    if(route==='/session'){
+      if(req.method==='DELETE'){sessions.delete(issued);closedSessions++}else{bearerChecks++}
+      res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,expires}));return;
+    }
+    if(denyNextPage){denyNextPage=false;sessions.delete(issued);res.writeHead(401).end('{}');return}
     const chunks=[];
     for await(const chunk of req) chunks.push(chunk);
     const png=Buffer.concat(chunks);
-    requests.push({mime:req.headers['content-type'],size:png.length,authenticated:req.headers.authorization===expected,priority:req.headers['x-priority'],path:route,reader:req.headers['x-reader-id']});
+    requests.push({mime:req.headers['content-type'],size:png.length,authenticated:sessions.has(issued),priority:req.headers['x-priority'],path:route,reader:req.headers['x-reader-id']});
     res.setHeader('Content-Type','application/json');
     let width,height;
     if(req.headers['content-type']==='image/jpeg'){
@@ -65,15 +76,20 @@ async function main(){
   });
   const endpoint=await listen(host);
   let browser,page;
-  try{
-    browser=await chromium.launch({executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true});
-    const target=live?process.env.OCR_TEST_HOST:endpoint;
-    page=await browser.newPage();
+  const cacheDir=path.resolve(__dirname,'node_modules','.cache','browser-test-profiles');
+  fs.mkdirSync(cacheDir,{recursive:true});
+  const profile=fs.mkdtempSync(path.join(cacheDir,'ocr-e2e-'));
+  const target=live?process.env.OCR_TEST_HOST:endpoint,sent=[];
+  async function openBrowser(){
+    browser=await chromium.launchPersistentContext(profile,{executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true});
+    page=browser.pages()[0]||await browser.newPage();
     page.setDefaultTimeout(live?65000:10000);
-    const sent=[];
     page.on('request',r=>{if(r.method()==='POST' && r.url()===target+'/ocr')sent.push(r.headers()['x-priority'])});
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin);
+  }
+  try{
+    await openBrowser();
     if(!live){
       await page.click('#more');await page.click('#ownerOpen');
       const download=page.waitForEvent('download');
@@ -114,7 +130,7 @@ async function main(){
     for(let n=1;n<=6;n++){const p=pdf.addPage([480,640]);if(n===3)p.drawText('Searchable original page',{x:40,y:500});else p.drawImage(image,{x:0,y:0,width:480,height:640})}
     const file={name:'ocr-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())};
     const open=async()=>{await page.locator('#fileInput').setInputFiles(file);await page.waitForFunction(()=>document.querySelector('#totalPages').textContent.includes('6'));await page.waitForTimeout(450)};
-    let firstSignIn=true;
+    let firstSignIn=true,typed=0;
     const enable=async()=>{
       await page.click('#more');await page.click('#ocrOptions');
       assert.equal(await page.locator('#ocrPassword').getAttribute('type'),'password');
@@ -128,7 +144,7 @@ async function main(){
           assert.equal(await page.locator('#ocrPassword').inputValue(),'');
         }
         firstSignIn=false;
-        await page.fill('#ocrName',user);await page.fill('#ocrPassword',password);
+        typed++;await page.fill('#ocrName',user);await page.fill('#ocrPassword',password);
       }
       await page.click('#ocrEnable');
       await page.waitForFunction(()=>!document.querySelector('#ocrDialog').open);
@@ -153,11 +169,14 @@ async function main(){
     await page.selectOption('#readingMode','text');
     await page.locator('#readingDialog .primary').click();
     await page.waitForFunction(()=>document.querySelector('.flow-page[data-page="1"]')?.textContent.includes('Lantern'));
-    await page.reload();
+    await browser.close();
+    await openBrowser();
     await open();
     await find();
     assert.equal(sent.length,2,'No network needed for saved OCR after reopening');
     await enable();
+    assert.equal(typed,1,'A new browser process must reuse the saved session in the same profile');
+    if(!live){assert.equal(passwordExchanges,1);assert.equal(bearerChecks,1)}
     await page.fill('#pageNumber','5');await page.locator('#pageNumber').press('Enter');
     await page.waitForFunction(()=>document.querySelector('#ocrState').textContent.includes('Page 6 ready'));
     assert.deepEqual(sent,['visible','prefetch','visible','prefetch']);
@@ -188,6 +207,13 @@ async function main(){
       assert(requests.at(-1).size<=3*1024*1024,'Compressed noisy scan must fit the host byte limit');
     }
     if(!live){
+      await page.click('#more');await page.click('#ocrOptions');await page.click('#ocrSignout');
+      await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Signed out.');
+      assert.equal(closedSessions,1);assert.equal(typed,2,'Revocation must require a fresh password');
+      await page.reload();
+      await open();
+      await enable();
+      assert.equal(typed,3,'Explicit sign-out removes remembered sign-in even after reload');
       await page.click('#more');await page.click('#ocrOptions');await page.click('#ocrStop');
       configOverride=origin;
       await page.click('#more');await page.click('#ocrOptions');
@@ -215,12 +241,24 @@ async function main(){
       assert(await page.locator('#ocrEnable').isDisabled());assert.equal(handOffCalls.length,0);
       const stored=await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]));
       assert(!stored.includes(password)&&!stored.includes(expected),'Password must not be stored');
+      const saved=await page.evaluate(async()=>{
+        const database=await new Promise(resolve=>{const r=indexedDB.open('free-df-reader');r.onsuccess=()=>resolve(r.result)});
+        const rows=await new Promise(resolve=>{const r=database.transaction('states').objectStore('states').getAll();r.onsuccess=()=>resolve(r.result)});
+        database.close();return rows.filter(r=>r.id.startsWith('ocr-reader-v1:'));
+      });
+      assert.equal(saved.length,1);assert.equal(saved[0].origin,target);assert(sessions.has(saved[0].token));
+      assert(!JSON.stringify(saved).includes(password)&&!JSON.stringify(saved).includes(expected),'IndexedDB may persist a session but never the reader password or Basic credential');
     }
     await page.close();const last=sent.length;await pause(500);assert.equal(last,sent.length);
     assert.deepEqual(errors,[]);
     console.log(live?'Tested the real OCR service with a named test reader.':'Tested mock endpoint.');
-    console.log('PASS: fragment selects owner and reader destination with zero automatic requests, invalid host links rejected, signed owner start/stop/status, key import and forget, rejection of the wrong owner key, displayed destination, per-PDF opt-in, offline notice, named reader sign-in, invalid and revoked credentials, origin isolation, CORS request headers and bytes, current page then next, bounded requests, cache after reload, partial search and hit geometry, Comfort text, priority after jump, close.');
-  }catch(e){if(page&&!page.isClosed())console.error('Last status:',await page.locator('#ocrState').textContent(),'page',await page.locator('#pageNumber').inputValue());throw e}finally{await browser?.close();app.close();host.close()}
+    console.log('PASS: fragment selects owner and reader destination with zero automatic requests, invalid host links rejected, signed owner start/stop/status, key import and forget, rejection of the wrong owner key, displayed destination, per-PDF opt-in, offline notice, remembered Bearer sign-in, explicit revocation and sign-out, invalid and revoked credentials, origin isolation, CORS request headers and bytes, current page then next, bounded requests, cache after reload, partial search and hit geometry, Comfort text, priority after jump, close.');
+  }catch(e){if(page&&!page.isClosed())console.error('Last status:',await page.locator('#ocrState').textContent(),'page',await page.locator('#pageNumber').inputValue());throw e}finally{
+    await browser?.close();app.close();host.close();
+    const actual=fs.realpathSync(profile);
+    if(path.dirname(actual)!==fs.realpathSync(cacheDir)||!path.basename(actual).startsWith('ocr-e2e-')||fs.lstatSync(profile).isSymbolicLink())throw Error('Unexpected test profile path');
+    fs.rmSync(actual,{recursive:true,force:false,maxRetries:3,retryDelay:200});
+  }
 }
 main().catch(err=>{console.error(err);process.exitCode=1});
 
