@@ -30,7 +30,7 @@ async function main(){
   }
   const open=async(name,bytes)=>{
     await page.locator('#fileInput').setInputFiles({name,mimeType:'application/pdf',buffer:Buffer.from(bytes)});
-    await page.waitForFunction(name=>document.querySelector('#docTitle').textContent===name,name);
+    await page.waitForFunction(name=>document.querySelector('#docTitle').textContent===name && /^(Select text|Comfort text|Original PDF)/.test(document.querySelector('#status').textContent),name);
   };
   try{
     await boot(false);
