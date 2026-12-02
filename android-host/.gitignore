@@ -1,0 +1,15 @@
+/.gradle/
+/.gradle-home/
+/.gradle-android/
+/toolchain/
+/local.properties
+/build/
+/app/build/
+/app/src/main/jniLibs/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+*.jwk
+

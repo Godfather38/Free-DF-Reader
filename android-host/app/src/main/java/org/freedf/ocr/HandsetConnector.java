@@ -1,0 +1,163 @@
+package org.freedf.ocr;
+
+import android.content.Context;
+import javax.net.ssl.*;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.security.cert.X509Certificate;
+import java.util.*;
+
+/** Supplies Android DNS and certificate trust to the pinned, unmodified Linux/ARM64 connector. */
+final class HandsetConnector implements PhoneTunnel.Launcher {
+    private static final int PROVISION_LIMIT = 16_384;
+    private final Context context;
+    HandsetConnector(Context context) { this.context = context; }
+
+    @Override public Process start() throws IOException {
+        File executable = new File(context.getApplicationInfo().nativeLibraryDir, "libfreedf_tunnel.so");
+        if (!executable.isFile() || !executable.canExecute()) throw new IOException("Tunnel executable unavailable");
+        return launch(executable, context.getFilesDir(), trustRoots(), "http://127.0.0.1:8788");
+    }
+
+    // The fixture harness uses another loopback port so it never reaches an installed OCR host.
+    static Process launch(File executable, File privateDirectory, File roots, String origin) throws IOException {
+        List<String> args = new ArrayList<>(Arrays.asList(executable.toString(), "tunnel",
+            "--no-autoupdate", "--protocol", "http2", "--metrics", "127.0.0.1:0"));
+        addEdgeAddresses(args);
+        byte[] registration = provision();
+        try {
+            OneShot bootstrap = new OneShot(registration);
+            try {
+                args.addAll(Arrays.asList("--quick-service", bootstrap.baseUrl(), "--url", origin));
+                ProcessBuilder builder = new ProcessBuilder(args).directory(privateDirectory).redirectErrorStream(true);
+                if (roots != null) builder.environment().put("SSL_CERT_FILE", roots.getAbsolutePath());
+                Process child = builder.start();
+                bootstrap.serve();
+                return child;
+            } catch (IOException | RuntimeException error) { bootstrap.close(); throw error; }
+        } finally { Arrays.fill(registration, (byte)0); }
+    }
+
+    static void addEdgeAddresses(List<String> args) throws IOException {
+        // Android's libc resolver follows Wi-Fi, VPN and private DNS; the Linux Go binary expects /etc/resolv.conf.
+        List<InetAddress> edges = new ArrayList<>();
+        for (String host : Arrays.asList("region1.v2.argotunnel.com","region2.v2.argotunnel.com")) {
+            try {
+                InetAddress[] candidates = InetAddress.getAllByName(host);
+                InetAddress selected = Arrays.stream(candidates).filter(a -> a instanceof Inet4Address).findFirst()
+                    .orElse(candidates.length == 0 ? null : candidates[0]);
+                if (selected != null) edges.add(selected);
+            } catch (UnknownHostException ignored) { /* Another region may resolve. */ }
+        }
+        if (edges.isEmpty()) throw new UnknownHostException("No tunnel edge addresses");
+        for (InetAddress edge : edges) {
+            String ip = edge.getHostAddress();
+            args.add("--edge");
+            args.add((edge instanceof Inet6Address ? "["+ip+"]" : ip) + ":7844");
+        }
+    }
+
+    private File trustRoots() throws IOException {
+        File output = new File(context.getCacheDir(), "tunnel-system-roots.pem");
+        File temp = File.createTempFile("tunnel-roots-", ".pem", context.getCacheDir());
+        try {
+            TrustManagerFactory factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            factory.init((KeyStore)null);
+            int count = 0;
+            try (Writer writer = new OutputStreamWriter(new FileOutputStream(temp), StandardCharsets.US_ASCII)) {
+                for (TrustManager manager : factory.getTrustManagers()) {
+                    if (!(manager instanceof X509TrustManager)) continue;
+                    for (X509Certificate cert : ((X509TrustManager)manager).getAcceptedIssuers()) {
+                        writer.write("-----BEGIN CERTIFICATE-----\n");
+                        writer.write(Base64.getMimeEncoder(64, new byte[]{10}).encodeToString(cert.getEncoded()));
+                        writer.write("\n-----END CERTIFICATE-----\n");
+                        count++;
+                    }
+                }
+            }
+            if (count == 0 || !temp.renameTo(output)) throw new IOException("Could not prepare Android trust roots");
+            return output;
+        } catch (java.security.GeneralSecurityException error) { throw new IOException("Android trust roots unavailable",error); }
+        finally { if (temp.exists()) temp.delete(); }
+    }
+
+    private static byte[] provision() throws IOException {
+        HttpsURLConnection api = (HttpsURLConnection)new URL("https://api.trycloudflare.com/tunnel").openConnection();
+        try {
+            api.setConnectTimeout(10_000);
+            api.setReadTimeout(12_000);
+            api.setInstanceFollowRedirects(false);
+            api.setUseCaches(false);
+            api.setRequestMethod("POST");
+            api.setRequestProperty("Content-Type","application/json");
+            api.setRequestProperty("User-Agent","cloudflared/2026.11.2");
+            api.setDoOutput(true);
+            api.setFixedLengthStreamingMode(0);
+            api.getOutputStream().close();
+            if (api.getResponseCode() / 100 != 2) throw new IOException("Tunnel registration unavailable");
+            if (api.getContentLength() > PROVISION_LIMIT) throw new IOException("Registration too large");
+            try (InputStream input = api.getInputStream(); ByteArrayOutputStream body = new ByteArrayOutputStream()) {
+                byte[] bytes = new byte[2048];
+                int n;
+                while ((n=input.read(bytes)) != -1) {
+                    if (body.size()+n > PROVISION_LIMIT) throw new IOException("Registration too large");
+                    body.write(bytes,0,n);
+                }
+                return body.toByteArray();
+            }
+        } finally { api.disconnect(); }
+    }
+
+    /** Single-use loopback handoff of the upstream registration to cloudflared. No OCR traffic passes here. */
+    static final class OneShot implements AutoCloseable {
+        private final ServerSocket socket;
+        private final String ticket = UUID.randomUUID().toString();
+        private final byte[] registration;
+        OneShot(byte[] response) throws IOException {
+            socket = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"));
+            registration = response.clone();
+        }
+        String baseUrl() { return "http://127.0.0.1:"+socket.getLocalPort()+"/"+ticket; }
+        void serve() {
+            Thread thread = new Thread(this::accept, "OCR tunnel bootstrap");
+            thread.setDaemon(true);
+            thread.start();
+        }
+        private void accept() {
+            long deadline = System.nanoTime()+15_000_000_000L;
+            try {
+                while (System.nanoTime()<deadline) {
+                    int remaining=(int)Math.max(1,(deadline-System.nanoTime())/1_000_000L);
+                    socket.setSoTimeout(remaining);
+                    try (Socket client=socket.accept()) {
+                        client.setSoTimeout(Math.min(2000,remaining));
+                        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                        InputStream input=client.getInputStream();
+                        int suffix=0;
+                        while(bytes.size()<8192 && suffix!=0x0d0a0d0a) {
+                            int b=input.read();
+                            if(b==-1) break;
+                            bytes.write(b);
+                            suffix=suffix<<8 | b;
+                        }
+                        String lines = new String(bytes.toByteArray(),StandardCharsets.US_ASCII);
+                        if(suffix!=0x0d0a0d0a || !lines.startsWith("POST /"+ticket+"/tunnel HTTP/1.1\r\n")) continue;
+                        OutputStream out=client.getOutputStream();
+                        out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nContent-Length: "
+                            +registration.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                        out.write(registration);
+                        return;
+                    } catch(SocketTimeoutException timeout) { /* Bound by overall deadline. */ }
+                }
+            } catch(IOException ignored) { /* The connector retries after bootstrap failure. */ }
+            finally { close(); }
+        }
+        @Override public void close() {
+            try { socket.close(); } catch(IOException ignored) {}
+            Arrays.fill(registration,(byte)0);
+        }
+    }
+}
+
