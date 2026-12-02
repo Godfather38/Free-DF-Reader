@@ -248,11 +248,25 @@ async function main(){
       });
       assert.equal(saved.length,1);assert.equal(saved[0].origin,target);assert(sessions.has(saved[0].token));
       assert(!JSON.stringify(saved).includes(password)&&!JSON.stringify(saved).includes(expected),'IndexedDB may persist a session but never the reader password or Basic credential');
+      const beforeExpiry=sent.length;
+      await page.locator('#ocrDialog button:text-is("Close")').click();
+      configOverride='';
+      await page.goto(origin);
+      await open();
+      await page.evaluate(async saved=>{
+        const database=await new Promise(resolve=>{const r=indexedDB.open('free-df-reader');r.onsuccess=()=>resolve(r.result)});
+        await new Promise((resolve,reject)=>{const tx=database.transaction('states','readwrite');tx.objectStore('states').put({...saved,expires:Math.floor(Date.now()/1000)-1});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});
+        database.close();
+      },saved[0]);
+      await page.click('#more');await page.click('#ocrOptions');
+      await page.waitForFunction(target=>document.querySelector('#ocrDestination').textContent===target,target);
+      assert(await page.locator('#ocrLogin').isVisible(),'An expired token must require a fresh password');
+      assert.equal(sent.length,beforeExpiry,'An expired session must never send a scanned page');
     }
     await page.close();const last=sent.length;await pause(500);assert.equal(last,sent.length);
     assert.deepEqual(errors,[]);
     console.log(live?'Tested the real OCR service with a named test reader.':'Tested mock endpoint.');
-    console.log('PASS: fragment selects owner and reader destination with zero automatic requests, invalid host links rejected, signed owner start/stop/status, key import and forget, rejection of the wrong owner key, displayed destination, per-PDF opt-in, offline notice, remembered Bearer sign-in, explicit revocation and sign-out, invalid and revoked credentials, origin isolation, CORS request headers and bytes, current page then next, bounded requests, cache after reload, partial search and hit geometry, Comfort text, priority after jump, close.');
+    console.log('PASS: fragment selects owner and reader destination with zero automatic requests, invalid host links rejected, signed owner start/stop/status, key import and forget, rejection of the wrong owner key, displayed destination, per-PDF opt-in, offline notice, browser shutdown/reopen with remembered Bearer sign-in, expiration, explicit revocation and sign-out, invalid and revoked credentials, origin isolation, CORS request headers and bytes, current page then next, bounded requests, cache after reload, partial search and hit geometry, Comfort text, priority after jump, close.');
   }catch(e){if(page&&!page.isClosed())console.error('Last status:',await page.locator('#ocrState').textContent(),'page',await page.locator('#pageNumber').inputValue());throw e}finally{
     await browser?.close();app.close();host.close();
     const actual=fs.realpathSync(profile);

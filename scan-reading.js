@@ -1,0 +1,342 @@
+const scanReading=(()=>{
+  const pack=/*SCAN_PACK_MANIFEST*/;
+  const packKey='scan-english:'+pack.sha;
+  const state={focus:null,book:null,installed:null,installing:false,worker:null,engine:null,urls:[],job:null,timer:0,idle:0,paused:null,intent:null,search:null,searchTimer:0};
+  const bar=el('section','scan-reading-bar');bar.hidden=true;bar.setAttribute('aria-label','Scanned page');
+  const caption=el('span');caption.setAttribute('role','status');bar.append(caption);
+  const action=(parent,label,fn)=>{const button=el('button','secondary',label);button.type='button';button.onclick=fn;parent.append(button);return button};
+  const read=action(bar,'Read scanned text',()=>choose('read',target()));
+  const copy=action(bar,'Copy page text',()=>copyText(target()));
+  const find=action(bar,'Find in book',()=>{if(innerWidth<=720)document.body.classList.add('mobileSide');document.querySelector('[data-tab=search]')?.click();document.querySelector('input[type=search]')?.focus()});
+  const cancelBook=action(bar,'Stop book recognition',()=>endBook());
+  const pause=action(bar,'Pause',()=>{state.paused=state.paused===S.id?null:S.id;state.job?.controller.abort();schedule()});
+  $('#reader').before(bar);
+  const dialog=el('dialog');dialog.id='scanReadingDialog';
+  dialog.innerHTML='<h2>Read scanned text</h2><p>Turn the words in a page image into text you can read, copy and search.</p><p id="scanPackStatus" role="status"></p><div class="scan-reading-actions"><button id="scanInstall" class="primary"></button><button id="scanExport" hidden class="secondary">Save English pack to a file</button><button id="scanImport" class="secondary">Use a downloaded language pack</button><input id="scanPackFile" type="file" accept=".bin" hidden><button id="scanUseHost" class="secondary">Use a paired phone</button><button id="scanDismiss">Close</button></div>';
+  document.body.append(dialog);
+  const css=el('style');
+  css.textContent='.scan-reading-bar{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;padding:7px 13px;border-bottom:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px}.scan-reading-bar[hidden],.scan-reading-bar button[hidden]{display:none}.scan-reading-bar span{margin-right:auto}.scan-reading-bar button{font-size:12px;padding:5px 9px}.scan-reading-actions{display:grid;gap:8px}.scan-reading-actions button{text-align:left}.scan-action{cursor:pointer;margin:.45em 0;max-width:100%}';
+  document.head.append(css);
+  const downloadSize=(pack.bytes/1048576).toFixed(1)+' MiB';
+  function installStatus(text){$('#scanPackStatus').textContent=text}
+  async function hasPack(){
+    if(state.installed!==null)return state.installed;
+    if(!db)return false;
+    const key=await transaction('states','readonly',store=>store.getKey(packKey)).catch(()=>null);
+    return state.installed=Boolean(key);
+  }
+  function target(){return state.focus?.id===S.id?state.focus.n:(S.current||1)}
+  function focus(n){
+    if(S.id && S.pages.length)state.focus={id:S.id,n:clamp(Math.round(n)||1,1,S.pages.length)};
+  }
+  function releaseFocus(){state.focus=null;schedule()}
+  for(const type of ['wheel','touchstart','pointerdown'])$('#reader').addEventListener(type,releaseFocus,{passive:true});
+  $('#reader').addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(e.key))releaseFocus()});
+  function endBook(){
+    state.book=null;
+    if(state.job?.bookPage)state.job.controller.abort();
+    if(ocr.busy?.bookPage)ocr.busy.controller.abort();
+    if(state.search?.root.isConnected)search(state.search.query,state.search.root);
+    schedule();
+  }
+  function batch(anchor){
+    const work=[anchor,anchor+1],book=state.book;
+    if(book?.id===S.id){
+      if(book.next<=S.pages.length){
+        const n=book.next;
+        if(!work.includes(n))work.push(n);
+      }else state.book=null;
+    }else state.book=null;
+    return work;
+  }
+  function visit(n){if(state.book?.id===S.id&&state.book.next===n)state.book.next++}
+  function processingBook(){return state.book?.id===S.id && state.book.next<=S.pages.length}
+  function requestBook(n){
+    if(processingBook()){endBook();return}
+    state.book={id:S.id,next:1};
+    choose('book',n);
+    if(state.search?.root.isConnected)search(state.search.query,state.search.root);
+  }
+  function addBook(parent,n){return action(parent,processingBook()?'Stop book recognition':'Recognize remaining pages',()=>requestBook(n))}
+  async function chooserText(){
+    const present=await hasPack();
+    $('#scanExport').hidden=!present;
+    $('#scanInstall').textContent=present?'Read on this device':'Download English & read · '+downloadSize;
+    installStatus(present?'English is available on this device.':'English recognition keeps pages on this device. The web edition also saves an offline copy of the reader (about 6 MiB).');
+  }
+  function choose(intent,n){
+    state.intent={id:S.id,n,action:intent};
+    const page=S.pages[n-1];
+    if(!page)return;
+    cachedOcr(page,S.id).then(async result=>{
+      if(!state.intent || state.intent.id!==S.id || state.intent.n!==n)return;
+      if(result){await completeIntent(page,result);return}
+      if(ocr.host){if(intent!=='book')go(n);scheduleOcr();return}
+      if(await hasPack()){state.paused=null;if(intent!=='book')go(n);schedule();return}
+      await chooserText();
+      if(!dialog.open)dialog.showModal();
+    }).catch(error=>toast(error.message));
+  }
+  function addAction(parent,label,intent,n){
+    const button=action(parent,label,()=>choose(intent,n));button.classList.add('scan-action');return button;
+  }
+  async function cacheShell(){
+    if(location.protocol==='file:')return true;
+    if(!('serviceWorker' in navigator))return false;
+    try{
+      const reg=await navigator.serviceWorker.register(new URL('scan-sw.js',location.href));
+      if(reg.active)return true;
+      const worker=reg.installing||reg.waiting;
+      if(!worker)return false;
+      return await new Promise(resolve=>{
+        const finish=()=>{if(worker.state==='activated'||worker.state==='redundant'){clearTimeout(timer);worker.removeEventListener('statechange',finish);resolve(worker.state==='activated')}};
+        const timer=setTimeout(()=>{worker.removeEventListener('statechange',finish);resolve(false)},25000);
+        worker.addEventListener('statechange',finish);finish();
+      });
+    }catch{return false}
+  }
+  async function install(file){
+    if(state.installing)return;
+    state.installing=true;$('#scanInstall').disabled=$('#scanImport').disabled=true;
+    const controller=new AbortController();state.installAbort=controller;
+    try{
+      if(!db)throw Error('This browser cannot save the offline pack. Enable site storage and try again.');
+      if(!await hasPack()){
+        installStatus('Preparing English recognition…');
+        let bytes;
+        if(file){if(file.size!==pack.bytes)throw Error('Choose the English pack for this reader version.');bytes=await file.arrayBuffer()}
+        else{
+          const base=location.protocol==='file:'?'https://godfather38.github.io/Free-DF-Reader/':location.href;
+          const r=await fetch(new URL('scan/'+pack.filename,base),{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+          if(!r.ok)throw Error('English could not be downloaded. Check the connection or import a saved pack.');
+          bytes=await r.arrayBuffer();
+        }
+        const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+        if(bytes.byteLength!==pack.bytes || digest!==pack.sha)throw Error('The language pack did not pass verification. Try downloading it again.');
+        controller.signal.throwIfAborted();
+        await put('states',{id:packKey,bytes});state.installed=true;
+      }
+      installStatus('Saving the offline reader…');
+      const shell=await cacheShell();controller.signal.throwIfAborted();
+      if(!shell)toast('English is saved. This browser could not save the offline reader shell.');
+      state.paused=null;
+      if(ocr.host)stopOcr('Online sharing is off. Recognition runs on this device.');
+      if(dialog.open)dialog.close();
+      if(state.intent?.id===S.id&&state.intent.action!=='book')go(state.intent.n);
+      schedule();
+    }catch(error){if(!controller.signal.aborted)installStatus(error.message)}
+    finally{state.installing=false;state.installAbort=null;$('#scanInstall').disabled=$('#scanImport').disabled=false}
+  }
+  $('#scanInstall').onclick=()=>install();
+  const manage=el('button','secondary','Offline scan reading');
+  $('#ocrOptions').before(manage);
+  manage.onclick=async()=>{$('#menuDialog').close();await chooserText();if(!dialog.open)dialog.showModal()};
+  $('#scanExport').onclick=async()=>{const record=await get('states',packKey);if(record?.bytes)download(record.bytes,'application/octet-stream',pack.filename);else installStatus('The pack is no longer in browser storage. Download it again.')};
+  $('#scanImport').onclick=()=>$('#scanPackFile').click();
+  $('#scanPackFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)install(file)};
+  $('#scanDismiss').onclick=()=>{state.installAbort?.abort();if(state.intent?.action==='book')state.book=null;state.intent=null;dialog.close()};
+  dialog.addEventListener('cancel',()=>{state.installAbort?.abort();if(state.intent?.action==='book')state.book=null;state.intent=null});
+  $('#scanUseHost').onclick=()=>{dialog.close();$('#ocrOptions').click()};
+  async function getEngine(){
+    clearTimeout(state.idle);
+    if(state.engine)return state.engine;
+    state.engine=(async()=>{
+      const record=await get('states',packKey);
+      if(!record?.bytes){state.installed=false;throw Error('The English pack was removed from browser storage. Download it again.')}
+      const bytes=new Uint8Array(record.bytes);
+      function part(name){const [start,length]=pack.parts[name];return bytes.subarray(start,start+length)}
+      function script(name){const url=URL.createObjectURL(new Blob([part(name)],{type:'text/javascript'}));state.urls.push(url);return url}
+      const library=await import(script('library'));
+      // The installed scalar LSTM core embeds its WASM. This also works on non-SIMD devices.
+      const language=URL.createObjectURL(new Blob([part('english')],{type:'application/octet-stream'}));state.urls.push(language);
+      // Tesseract adds /eng.traineddata.gz to langPath. A fragment keeps that label on this verified local Blob.
+      let rejectStart;
+      const startupFailure=new Promise((_,reject)=>{rejectStart=reject});
+      const creating=library.default.createWorker('eng',1,{langPath:language+'#',
+        workerPath:script('worker'),workerBlobURL:false,corePath:script('core')+'#core.js',cacheMethod:'none',
+        errorHandler:error=>{const fault=Error(String(error));rejectStart(fault);state.job?.fail?.(fault)}
+      });
+      state.worker=await Promise.race([creating,startupFailure]);
+      await state.worker.setParameters({tessedit_pageseg_mode:'3'});
+      return state.worker;
+    })();
+    try{return await state.engine}catch(error){await dispose();throw error}
+  }
+  async function dispose(){
+    state.engine=null;
+    const worker=state.worker;state.worker=null;
+    if(worker)await worker.terminate().catch(()=>{});
+    for(const url of state.urls.splice(0))URL.revokeObjectURL(url);
+  }
+  function wordResult(blocks,image){
+    const words=[];
+    for(const [bi,block] of (blocks||[]).entries()){
+      let li=0;
+      for(const para of block.paragraphs||[])for(const line of para.lines||[]){
+        for(const word of line.words||[]){const b=word.bbox;if(word.text.trim()&&b.x1>b.x0&&b.y1>b.y0)words.push({text:word.text,x:b.x0,y:b.y0,width:b.x1-b.x0,height:b.y1-b.y0,block:bi,line:li})}
+        li++;
+      }
+    }
+    return checkedOcr({width:image.width,height:image.height,words},image);
+  }
+  async function recognize(page,job){
+    const signal=job.controller.signal;
+    const input=await ocrInput(page,signal);signal.throwIfAborted();
+    const engine=await getEngine();signal.throwIfAborted();
+    const cancelled=new Promise((_,reject)=>{job.fail=reject});
+    const abort=()=>{job.fail(new DOMException('Cancelled','AbortError'));};
+    signal.addEventListener('abort',abort,{once:true});
+    try{
+      const out=await Promise.race([engine.recognize(input.blob,{}, {blocks:true,text:true}),cancelled]);
+      signal.throwIfAborted();return wordResult(out.data.blocks,input);
+    }catch(error){await dispose();throw error}
+    finally{signal.removeEventListener('abort',abort);job.fail=null}
+  }
+  function notice(text,ready,working,empty=false){
+    bar.hidden=false;cancelBook.hidden=!processingBook();caption.textContent=text;
+    state.barReady=ready;
+    read.hidden=working||empty||(ready&&S.prefs.mode==='text');copy.hidden=find.hidden=!ready||empty;
+    updatePause();
+  }
+  function updatePause(){
+    const paused=state.paused===S.id;
+    pause.hidden=!state.installed||Boolean(ocr.host)||!(state.job?.scanning||processingBook()||(paused&&!state.barReady));
+    pause.textContent=paused?'Resume':'Pause';
+    cancelBook.hidden=!processingBook();
+  }
+  async function completeIntent(page,result){
+    const intent=state.intent;
+    if(!intent||intent.id!==S.id||intent.n!==page.n)return;
+    state.intent=null;
+    if(!result.words.length){toast('No readable words found on page '+page.n+'.');return}
+    if(intent.action==='read'){await setReadingMode('text',{page:page.n,ratio:0});read.hidden=true}
+    if(intent.action==='copy')await copyText(page.n);
+  }
+  async function copyText(n){
+    const page=S.pages[n-1],result=await cachedOcr(page,S.id);if(!result?.words.length)return;
+    const blocks=flowParagraphs({items:ocrItems(result,page)},page,[]);
+    const text=[...blocks.ordered.map(b=>b.text),...blocks.foot.map(b=>b.text)].filter(Boolean).join('\n\n');
+    try{await navigator.clipboard.writeText(text);toast('Page text copied.')}
+    catch{await setReadingMode('text',{page:n,ratio:0});toast('Select the text in Comfort view to copy it.')}
+  }
+  async function finished(page,result){
+    if(page.n===target())notice(result.words.length?'Page '+page.n+' · Text ready':'No readable words found on page '+page.n,true,false,!result.words.length);
+    const pending=state.search;
+    if(pending?.id===S.id && pending.root.isConnected){
+      clearTimeout(state.searchTimer);
+      state.searchTimer=setTimeout(()=>{if(pending===state.search&&pending.root.isConnected)search(pending.query,pending.root)},180);
+    }
+    await completeIntent(page,result);
+  }
+  function noteSearch(query,root){state.search=query?{query,root,id:S.id}:null}
+  async function usableText(page,content){
+    if(page.scanHasText!==undefined)return page.scanHasText;
+    if(!hasWords(content))return page.scanHasText=false;
+    // A printed page number or short digital header over a page-sized scan is not a full text layer.
+    const chars=content.items.reduce((n,i)=>n+(typeof i.str==='string'?i.str.trim().length:0),0);
+    if(chars>=80)return page.scanHasText=true;
+    if(!page.proxy)return true;
+    page.scanProbe??=illustrationBoxes(page,true).catch(()=>false);
+    return page.scanHasText=!await page.scanProbe;
+  }
+  function native(page,content){usableText(page,content).then(()=>{if(page.n===target())schedule()}).catch(()=>{})}
+  async function run(){
+    if(document.hidden || !S.pdf || !S.pages.length || S.loading)return;
+    const anchor=target(),doc=S.pdf,docId=S.id;
+    const page=S.pages[anchor-1];if(!page?.proxy)return;
+    const valid=()=>doc===S.pdf&&anchor===target()&&!document.hidden;
+    if(page.scanHasText===undefined)page.scanHasText=await usableText(page,page.text||await page.proxy.getTextContent());
+    const remembered=page.scanHasText?null:await cachedOcr(page,docId);
+    const installed=await hasPack();
+    if(!valid())return;
+    if(page.scanHasText)bar.hidden=true;
+    else if(remembered)notice(remembered.words.length?'Page '+anchor+' · Text ready':'No readable words found on page '+anchor,true,false,!remembered.words.length);
+    else notice((ocr.host?'Recognizing page '+anchor+' online…':!installed?'Page '+anchor+' is a scan':state.paused===docId?'Offline recognition paused':'Reading page '+anchor+' on this device…'),false,Boolean(ocr.host)||(installed&&state.paused!==docId));
+    if(state.job || !installed || ocr.host || state.paused===docId)return;
+    const job={anchor,doc,controller:new AbortController()};state.job=job;
+    try{
+      for(const n of batch(anchor)){
+        if(!valid())break;
+        job.bookPage=n!==anchor&&n!==anchor+1;
+        const p=S.pages[n-1];if(!p?.proxy)continue;
+        if(p.scanHasText===undefined)p.scanHasText=await usableText(p,p.text||await p.proxy.getTextContent());
+        if(p.scanHasText || await cachedOcr(p,docId)){visit(n);continue}
+        job.controller.signal.throwIfAborted();
+        job.scanning=true;updatePause();
+        const recognized=await recognize(p,job);
+        job.scanning=false;updatePause();
+        if(!valid()||ocr.host)break;
+        p.ocrCache=Promise.resolve(recognized);
+        try{await put('states',{id:'ocr-v1:'+docId+':'+n,result:recognized})}catch{toast('Recognized text is available for this visit. Browser storage could not save it.')}
+        if(doc!==S.pdf)break;
+        const flow=$('#flow').querySelector('[data-page="'+n+'"]');
+        if(flow?.dataset.loaded){await flow.flowPromise?.catch(()=>{});flow.flowPromise=null;await fillFlow(flow)}
+        visit(n);await finished(p,recognized);
+      }
+    }catch(error){
+      if(!job.controller.signal.aborted && doc===S.pdf){state.paused=docId;notice('Offline recognition paused. '+error.message,false,false);toast(error.message)}
+    }finally{
+      state.job=null;updatePause();
+      clearTimeout(state.idle);state.idle=setTimeout(()=>{if(!state.job)dispose()},45000);
+      if(!valid()||job.controller.signal.aborted||processingBook())schedule();
+    }
+  }
+  function schedule(){
+    clearTimeout(state.timer);
+    if(!S.pdf){bar.hidden=true;return}
+    if(state.job && (state.job.doc!==S.pdf||state.job.anchor!==target()||ocr.host||document.hidden))state.job.controller.abort();
+    if(!document.hidden)state.timer=setTimeout(()=>run().catch(()=>{}),175);
+  }
+  document.addEventListener('visibilitychange',schedule);
+  window.addEventListener('pagehide',()=>{clearTimeout(state.timer);state.job?.controller.abort()});
+  return {target,focus,schedule,native,usableText,finished,noteSearch,addAction,addBook,batch,visit,processingBook};
+})();
+
+
+// Recognize a repeated central gutter only on prose pages with several pairs of lines.
+// Full-width headings divide the page into independent reading bands.
+function scanOrderColumns(items,width,normal){
+  if(items.length<6 || items.length>14000 || items.some(i=>i.dir==='rtl'||i.dir==='ttb'))return items;
+  const rows=[];
+  for(const item of [...items].sort((a,b)=>a.y-b.y||a.x-b.x)){
+    let row=rows.at(-1);
+    if(!row || Math.abs(row.y-item.y)>Math.max(3,normal*.48)){row={y:item.y,items:[]};rows.push(row)}
+    row.items.push(item);
+  }
+  if(rows.length<3)return items;
+  let best=null;
+  for(let i=6;i<=14;i++){
+    const mid=width*i/20;
+    let paired=0,crossed=0,letters=0,clearance=0;
+    for(const row of rows){
+      const left=row.items.filter(p=>p.x+p.w<=mid);
+      const right=row.items.filter(p=>p.x>=mid);
+      if(left.length+right.length!==row.items.length){crossed++;continue}
+      if(!left.length||!right.length)continue;
+      const edge=Math.max(...left.map(p=>p.x+p.w)),start=Math.min(...right.map(p=>p.x));
+      const gap=Math.min(mid-edge,start-mid);
+      if(gap<Math.max(width*.014,normal*.65))continue;
+      paired++;clearance+=Math.min(gap,width*.09);
+      letters+=Math.min(left.map(p=>p.text).join('').length,right.map(p=>p.text).join('').length);
+    }
+    if(paired<3 || paired<rows.length*.32 || crossed>paired*.5 || letters<paired*8)continue;
+    const score=paired*width+clearance-crossed*width*.4;
+    if(!best||score>best.score)best={mid,score};
+  }
+  if(!best)return items;
+  const result=[],span=[];let left=[],right=[];
+  const append=list=>{
+    if(list.length){result.push({...list[0],columnStart:true},...list.slice(1))}
+  };
+  const flush=()=>{append(left);append(right);left=[];right=[]};
+  for(const row of rows){
+    const sorted=row.items.sort((a,b)=>a.x-b.x);
+    if(sorted.some(p=>p.x<best.mid&&p.x+p.w>best.mid)){
+      flush();span.push(...sorted);continue;
+    }
+    if(span.length){append(span.splice(0))}
+    for(const p of sorted)(p.x<best.mid?left:right).push(p);
+  }
+  flush();append(span);
+  return result;
+}

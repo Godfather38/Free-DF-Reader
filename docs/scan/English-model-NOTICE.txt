@@ -1,0 +1,4 @@
+English LSTM language model: the integerized 4.0.0_best_int English model from @tesseract.js-data/eng 1.0.0.
+Source: https://github.com/naptha/tessdata and https://github.com/tesseract-ocr/tessdata_best
+The model is distributed under Apache License 2.0 (included in Tesseract-core-LICENSE.txt).
+The npm language package declares MIT licensing. The original compressed model bytes are unchanged.

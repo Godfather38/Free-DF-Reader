@@ -1,6 +1,6 @@
 {
   "name": "free-df-reader",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "A portable, offline PDF reader with precise ribbons and local annotations",
   "main": "index.js",
   "scripts": {
@@ -13,8 +13,10 @@
   "license": "MIT",
   "type": "commonjs",
   "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
     "pdf-lib": "^1.17.1",
-    "pdfjs-dist": "^5.4.624"
+    "pdfjs-dist": "^5.4.624",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "playwright": "^1.65.1"
