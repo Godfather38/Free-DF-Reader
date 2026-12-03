@@ -21,7 +21,10 @@ final class Wireless {
         for(int i=0;i<16;i++)hex.append(String.format(Locale.ROOT,"%02x",digest[i]&255));
         return hex.toString();
     }
-    synchronized void enroll(String owner)throws Exception{
+    void enroll(String owner)throws Exception {
+        synchronized(prefs) { enrollLocked(owner); }
+    }
+    private void enrollLocked(String owner)throws Exception{
         JSONObject key=new JSONObject(owner);
         if(key.has("d"))throw new IllegalArgumentException("Choose the owner's public key. Keep the private file on the owner device.");
         Commands.publicKey(key);
@@ -39,8 +42,12 @@ final class Wireless {
     }
     boolean standby(){return prefs.getBoolean("standby",false);}
     boolean hosting(){return prefs.getBoolean("hosting",false);}
-    synchronized boolean apply(JSONObject command)throws Exception{return apply(command,System.currentTimeMillis()/1000);}
-    synchronized boolean apply(JSONObject command,long now)throws Exception{
+    boolean apply(JSONObject command)throws Exception{return apply(command,System.currentTimeMillis()/1000);}
+    boolean apply(JSONObject command,long now)throws Exception {
+        synchronized(prefs) { return applyLocked(command,now); }
+    }
+
+    private boolean applyLocked(JSONObject command,long now)throws Exception{
         if(!Commands.valid(command,device(),new JSONObject(prefs.getString("owner","{}")),now))return false;
         String nonceKey="nonce."+command.getString("nonce");
         if(prefs.contains(nonceKey))return false;
@@ -49,7 +56,55 @@ final class Wireless {
             if(item.getKey().startsWith("nonce.") && item.getValue() instanceof Long && (Long)item.getValue()<now)save.remove(item.getKey());
         save.putLong(nonceKey,command.getLong("expires"));
         String action=command.getString("action");
-        if(!action.equals("status"))save.putBoolean("hosting",action.equals("start"));
+        if(action.equals("start")||action.equals("stop"))save.putBoolean("hosting",action.equals("start"));
         return save.commit();
+    }
+
+    private String ownerTokenKey(String header) {
+        String token = Accounts.tokenFrom(header);
+        return token == null ? null : "owner." + Accounts.sessionKey(token);
+    }
+
+    boolean isOwnerSession(String header) {
+        synchronized(prefs) {
+            String key=ownerTokenKey(header);
+            return key!=null && enrolled() && device().equals(prefs.getString(key,null));
+        }
+    }
+
+    JSONObject ownerLogin(JSONObject command) throws Exception {
+        synchronized(prefs) {
+            if(!"login".equals(command.optString("action")) || !applyLocked(command,System.currentTimeMillis()/1000))return null;
+            String token=Accounts.newSessionToken();
+            if(!prefs.edit().putString("owner."+Accounts.sessionKey(token),device()).commit())
+                throw new java.io.IOException("Could not save owner session");
+            return ownerDetails().put("token",token);
+        }
+    }
+
+    JSONObject ownerDetails() throws org.json.JSONException {
+        return new JSONObject().put("ok",true).put("role","owner").put("name","Owner")
+                .put("deviceId",device()).put("expires",Accounts.WIRE_EXPIRES)
+                .put("standby",standby()).put("running",hosting()).put("hosting",hosting());
+    }
+
+    DirectServer.Reply ownerSession(String method,String header)throws Exception {
+        synchronized(prefs) {
+            if(!isOwnerSession(header))return new DirectServer.Reply(401,"{}");
+            if(method.equals("DELETE")) {
+                if(!prefs.edit().remove(ownerTokenKey(header)).commit())return new DirectServer.Reply(503,"{}");
+                return new DirectServer.Reply(200,"{\"ok\":true}");
+            }
+            return new DirectServer.Reply(200,ownerDetails().toString());
+        }
+    }
+
+    boolean bearerCommand(String header,String action) {
+        synchronized(prefs) {
+            if(!isOwnerSession(header))return false;
+            if("status".equals(action))return true;
+            if(!"start".equals(action)&&!"stop".equals(action))return false;
+            return prefs.edit().putBoolean("hosting","start".equals(action)).commit();
+        }
     }
 }

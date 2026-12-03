@@ -21,26 +21,44 @@ final class DirectApi implements DirectServer.Endpoint {
     }
     synchronized void close(){closed=true;if(engine!=null)engine.close();engine=null;}
     private static DirectServer.Reply reply(int code,String body){return new DirectServer.Reply(code,body);}
-    private synchronized DirectServer.Reply control(byte[] body){
+    private synchronized DirectServer.Reply control(String authorization,byte[] body){
         try{
             if(closed || !settings.standby())return reply(503,"{}");
             JSONObject command=new JSONObject(new String(body,StandardCharsets.UTF_8));
-            if(!settings.apply(command))return reply(401,"{}");
+            if ("login".equals(command.optString("action"))) {
+                JSONObject owner=settings.ownerLogin(command);
+                return owner==null ? reply(401,"{}") : reply(200,owner.toString());
+            }
+            boolean allowed=authorization==null ? settings.apply(command)
+                    : settings.bearerCommand(authorization,command.optString("action"));
+            if(!allowed)return reply(401,"{}");
             restore();changed.run();
             return reply(200,new JSONObject().put("ok",true).put("standby",true).put("running",engine!=null).put("hosting",engine!=null).toString());
         }catch(Exception invalid){return reply(401,"{}");}
     }
+    private Accounts.Auth authenticate(String header) {
+        if (settings.isOwnerSession(header)) return new Accounts.Auth("$owner",200);
+        return accounts.authenticate(header);
+    }
+
     @Override public DirectServer.Reply beforeBody(String method,String path,Map<String,String> headers){
         if(!path.equals("/ocr"))return null;
-        Accounts.Auth auth=accounts.authenticate(headers.get("authorization"));
+        Accounts.Auth auth=authenticate(headers.get("authorization"));
         return auth.status==200 ? null : reply(auth.status,"{\"error\":\"sign in required\"}");
     }
     @Override public DirectServer.Reply handle(String method,String path,Map<String,String> h,byte[] bytes){
-        if(path.equals("/control")&&method.equals("POST"))return control(bytes);
+        if(path.equals("/control")&&method.equals("POST"))return control(h.get("authorization"),bytes);
         if(path.equals("/health")&&method.equals("GET"))return reply(200,"{\"ok\":true}");
-        if(path.equals("/session") && (method.equals("GET")||method.equals("DELETE")))return accounts.signIn(method,h.get("authorization"));
+        if(path.equals("/session") && (method.equals("GET")||method.equals("DELETE"))) {
+            String auth=h.get("authorization");
+            if(settings.isOwnerSession(auth)) {
+                try {return settings.ownerSession(method,auth);}
+                catch(Exception error){return reply(503,"{}");}
+            }
+            return accounts.signIn(method,auth);
+        }
         if(!(path.equals("/ocr")&&method.equals("POST")))return reply(404,"{}");
-        Accounts.Auth auth=accounts.authenticate(h.get("authorization"));
+        Accounts.Auth auth=authenticate(h.get("authorization"));
         if(auth.status!=200)return reply(auth.status,"{\"error\":\"sign in required\"}");
 
         Recognition worker;synchronized(this){worker=engine;}

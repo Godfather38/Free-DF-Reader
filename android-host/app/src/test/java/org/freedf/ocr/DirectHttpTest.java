@@ -82,6 +82,29 @@ public class DirectHttpTest {
             assertEquals(503,send(p,"/ocr","POST",new byte[]{1},cred,false).code);
             assertEquals(200,send(p,"/session","DELETE",null,bearer,false).code);
             assertEquals(401,send(p,"/session","GET",null,bearer,false).code);
+            byte[] start="{\"action\":\"start\"}".getBytes(StandardCharsets.UTF_8);
+            byte[] signedLogin=sign(kp,settings.device(),"login").toString().getBytes(StandardCharsets.UTF_8);
+            JSONObject ownerInfo=new JSONObject(send(p,"/control","POST",signedLogin,null,false).body);
+            assertEquals("owner",ownerInfo.getString("role"));assertFalse(ownerInfo.getBoolean("running"));
+            String owner="Bearer "+ownerInfo.getString("token");
+            assertEquals(401,send(p,"/control","POST",signedLogin,null,false).code);
+            assertEquals(401,send(p,"/control","POST",start,cred,false).code);
+            assertEquals(401,send(p,"/control","POST",start,bearer,false).code);
+            assertEquals("owner",new JSONObject(send(p,"/session","GET",null,owner,false).body).getString("role"));
+            assertEquals(200,send(p,"/control","POST",start,owner,false).code);
+            assertEquals(200,send(p,"/ocr","POST",new byte[]{1,2},owner,false).code);
+            assertTrue(new Wireless(settings.prefs).isOwnerSession(owner));
+            assertFalse(settings.prefs.getAll().toString().contains(ownerInfo.getString("token")));
+            assertEquals(200,send(p,"/session","DELETE",null,owner,false).code);
+            assertEquals(401,send(p,"/ocr","POST",new byte[]{1},owner,false).code);
+            signedLogin=sign(kp,settings.device(),"login").toString().getBytes(StandardCharsets.UTF_8);
+            String oldOwner="Bearer "+new JSONObject(send(p,"/control","POST",signedLogin,null,false).body).getString("token");
+            settings.enroll(key.toString());assertTrue(settings.isOwnerSession(oldOwner));
+            ECPublicKey replacement=(ECPublicKey)gen.generateKeyPair().getPublic();
+            JSONObject other=new JSONObject(key.toString()).put("x",url64(coord(replacement.getW().getAffineX())))
+                    .put("y",url64(coord(replacement.getW().getAffineY())));
+            settings.enroll(other.toString());assertFalse(settings.isOwnerSession(oldOwner));
+            settings.enroll(key.toString());assertFalse(settings.isOwnerSession(oldOwner));
             accounts.revoke("sample");assertEquals(401,send(p,"/session","GET",null,cred,false).code);
         }finally{api.close();}
     }

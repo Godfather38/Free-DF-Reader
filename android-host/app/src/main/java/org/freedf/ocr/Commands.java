@@ -26,7 +26,7 @@ final class Commands {
     }
     static boolean valid(JSONObject c,String device,JSONObject key,long now) throws Exception {
         String id=c.getString("deviceId"),action=c.getString("action"),nonce=c.getString("nonce");
-        if(!device.equals(id) || !(action.equals("start")||action.equals("stop")||action.equals("status")) ||
+        if(!device.equals(id) || !(action.equals("start")||action.equals("stop")||action.equals("status")||action.equals("login")) ||
             !nonce.matches("[A-Za-z0-9_-]{32}"))return false;
         Object expires=c.get("expires");
         if(!(expires instanceof Integer || expires instanceof Long))return false;

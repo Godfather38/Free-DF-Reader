@@ -67,9 +67,25 @@ public class PhoneOnboardingTest {
         element(a,"Register and generate password",false).performClick();
         assertNotNull(element(a,"Reveal generated password",false));
         assertTrue(Accounts.get(a).readers().contains("classmate"));
+        assertEquals(0, a.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        EditText name = (EditText) element(a,"Reader name",true);
+        assertArrayEquals(new String[]{View.AUTOFILL_HINT_USERNAME}, name.getAutofillHints());
+        name.setText("Next reader in progress");
+        element(a,"Copy generated password",false).performClick();
+        android.content.ClipData clip = a.getSystemService(android.content.ClipboardManager.class).getPrimaryClip();
+        assertNotNull(clip);
+        assertTrue(clip.getDescription().getExtras().getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE));
+        assertTrue(clip.getItemAt(0).getText().length() >= 24);
+        element(a,"Revoke classmate",false).performClick();
+        android.app.AlertDialog confirmation = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertTrue(confirmation.isShowing());
+        assertEquals(0,confirmation.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE);
         controller.pause().resume();
+        assertTrue(confirmation.isShowing());
+        confirmation.dismiss();
+        assertEquals("Next reader in progress", element(a,"Reader name",true).getText().toString());
         assertNull(find(a.findViewById(android.R.id.content),"Admin password",true));
-        assertNull(find(a.findViewById(android.R.id.content),"Reveal generated password",false));
+        assertNotNull(element(a,"Reveal generated password",false));
         assertNotNull(element(a,"Copy public address",false));
         assertNotNull(element(a,"Register and generate password",false));
         // Discard any visible-activity fallback request before exercising the update receiver.

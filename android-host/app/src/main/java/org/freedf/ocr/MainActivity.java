@@ -3,14 +3,15 @@ package org.freedf.ocr;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
+import android.os.PersistableBundle;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.*;
-import java.util.Arrays;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private Accounts accounts;
@@ -19,6 +20,9 @@ public final class MainActivity extends Activity {
     private static final int ENROLLMENT_FILE=701;
     private LinearLayout body;
     private TextView status;
+    private EditText readerInput, ownerInput;
+    private String readerDraft = "";
+    private boolean displayedStandby, displayedHosting;
 
 
     private String generatedPassword;
@@ -32,9 +36,12 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         accounts=Accounts.get(this); settings=new Wireless(this);
         draftOwner=getSharedPreferences("ui",MODE_PRIVATE).getString("pendingPublic","");
+        if (state != null) {
+            readerDraft = state.getString("readerDraft", "");
+            draftOwner = state.getString("publicOwnerDraft", draftOwner);
+        }
         ScrollView scroll=new ScrollView(this);
         body=new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -48,23 +55,32 @@ public final class MainActivity extends Activity {
     private Button button(String title,Runnable action) {
         Button view=new Button(this); view.setText(title); view.setOnClickListener(v->action.run()); body.addView(view); return view;
     }
-    private EditText field(String hint,boolean secret) {
-        EditText input=new EditText(this);
-        input.setSingleLine(true); input.setHint(hint); input.setSaveEnabled(false);
-        input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        input.setInputType(InputType.TYPE_CLASS_TEXT|(secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
-        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(secret ? 256 : 48)});
-        body.addView(input); return input;
+    private EditText field(String hint, int limit) {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint(hint);
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(limit)});
+        body.addView(input);
+        return input;
     }
     private void draw() {
-        body.removeAllViews(); status=null;
+        if (readerInput != null) readerDraft = readerInput.getText().toString();
+        if (ownerInput != null) draftOwner = ownerInput.getText().toString();
+        body.removeAllViews();
+        displayedStandby = settings.standby();
+        displayedHosting = settings.hosting();
+        status = null;
         status=label(HostService.status);
         showWireless();
         label("Register a reader");
-        EditText input=field("Reader name",false);
-        button("Register and generate password",()->issue(input.getText().toString(),false));
+        readerInput = field("Reader name", 48);
+        readerInput.setAutofillHints(View.AUTOFILL_HINT_USERNAME);
+        readerInput.setText(readerDraft);
+        button("Register and generate password", () -> issue(readerInput.getText().toString(), false));
         if (generatedPassword!=null) {
             label("New password for "+generatedFor);
+            button("Copy generated password", this::copyPassword);
             button("Reveal generated password",this::reveal);
         }
         for (String user:accounts.readers()) {
@@ -117,13 +133,12 @@ public final class MainActivity extends Activity {
             Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
             startActivityForResult(pick,ENROLLMENT_FILE);
         });
-        EditText owner=field("Owner public JWK",false);
-        owner.setSingleLine(false);
-        owner.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4096)});
-        owner.setText(draftOwner);
+        ownerInput = field("Owner public JWK", 4096);
+        ownerInput.setSingleLine(false);
+        ownerInput.setText(draftOwner);
         button("Enroll this phone",()->{
             try{
-                settings.enroll(owner.getText().toString());draftOwner="";getSharedPreferences("ui",MODE_PRIVATE).edit().remove("pendingPublic").apply();service();draw();
+                settings.enroll(ownerInput.getText().toString());ownerInput.setText("");draftOwner="";getSharedPreferences("ui",MODE_PRIVATE).edit().remove("pendingPublic").apply();service();draw();
             }catch(Exception invalid){Toast.makeText(this,"Choose a valid public P-256 owner key.",Toast.LENGTH_LONG).show();}
         });
     }
@@ -138,6 +153,7 @@ public final class MainActivity extends Activity {
             Commands.publicKey(pub);
             if(entry.has("deviceId") && !Wireless.id(pub).equals(entry.getString("deviceId")))throw new IllegalArgumentException();
             draftOwner=new org.json.JSONObject().put("kty","EC").put("crv","P-256").put("x",pub.getString("x")).put("y",pub.getString("y")).toString();
+            if (ownerInput != null) ownerInput.setText(draftOwner);
             getSharedPreferences("ui",MODE_PRIVATE).edit().putString("pendingPublic",draftOwner).apply();
             Toast.makeText(this,"Public key loaded. Tap Enroll this phone to finish.",Toast.LENGTH_LONG).show();
         }catch(Exception invalid){Toast.makeText(this,"Choose a valid enrollment or public key file.",Toast.LENGTH_LONG).show();}
@@ -146,6 +162,16 @@ public final class MainActivity extends Activity {
         try { String user=Accounts.name(input); generatedPassword=accounts.issue(user,reset); generatedFor=user; draw(); }
         catch (IllegalArgumentException|IllegalStateException problem) { Toast.makeText(this,problem.getMessage(),Toast.LENGTH_LONG).show(); }
     }
+    private void copyPassword() {
+        if (generatedPassword == null) return;
+        ClipData clip = ClipData.newPlainText("OCR reader password", generatedPassword);
+        PersistableBundle extras = new PersistableBundle();
+        extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+        clip.getDescription().setExtras(extras);
+        getSystemService(ClipboardManager.class).setPrimaryClip(clip);
+        Toast.makeText(this, "Password copied.", Toast.LENGTH_SHORT).show();
+    }
+
     private void reveal() {
         if (generatedPassword==null) return;
         TextView value=new TextView(this); value.setText(generatedPassword); value.setTextIsSelectable(true); value.setPadding(32,24,32,24);
@@ -155,21 +181,38 @@ public final class MainActivity extends Activity {
     }
     private void confirm(String title,Runnable action) {
         activeDialog=new AlertDialog.Builder(this).setMessage(title).setNegativeButton("Cancel",null).setPositiveButton("Confirm",(d,w)->action.run()).show();
-        activeDialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     }
     private void clearIssued() {generatedPassword=null;generatedFor=null;}
-    @Override public void onResume() {super.onResume();if(HostService.currentTunnel==null)RestoreStandby.ifEnabled(this);draw();handler.post(refresh);}
-    @Override public void onPause() {
-        clearIssued(); handler.removeCallbacks(refresh);
-        if (activeDialog!=null) {activeDialog.dismiss();activeDialog=null;}
-        body.removeAllViews(); status=null;super.onPause();
+    @Override public void onResume() {
+        super.onResume();
+        if (HostService.currentTunnel == null) RestoreStandby.ifEnabled(this);
+        if (status == null || displayedStandby != settings.standby() || displayedHosting != settings.hosting()) draw();
+        handler.post(refresh);
     }
 
+    @Override public void onPause() {
+        handler.removeCallbacks(refresh);
+        super.onPause();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (readerInput != null) out.putString("readerDraft", readerInput.getText().toString());
+        if (ownerInput == null) return;
+        // Only a valid public key goes into the saved state, even if a private key was pasted accidentally.
+        try {
+            org.json.JSONObject key = new org.json.JSONObject(ownerInput.getText().toString());
+            if (key.has("d")) return;
+            Commands.publicKey(key);
+            org.json.JSONObject publicOnly = new org.json.JSONObject().put("kty", "EC").put("crv", "P-256")
+                    .put("x", key.getString("x")).put("y", key.getString("y"));
+            out.putString("publicOwnerDraft", publicOnly.toString());
+        } catch (Exception incompleteDraft) { /* Incomplete input stays in memory across ordinary pauses. */ }
+    }
+
+    @Override protected void onDestroy() {
+        if (activeDialog != null) activeDialog.dismiss();
+        clearIssued();
+        super.onDestroy();
+    }
 }
-
-
-
-
-
-
-

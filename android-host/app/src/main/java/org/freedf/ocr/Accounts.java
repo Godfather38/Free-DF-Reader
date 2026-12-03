@@ -71,24 +71,17 @@ final class Accounts {
         removeSessions(save,user);
         if(!save.commit())throw new IllegalStateException("Could not revoke this reader.");
     }
-    private static final long DAY=86400, MAX_AGE=365*DAY, MAX_IDLE=90*DAY;
-    private static final int SESSION_LIMIT=12;
-    private static final class Session {
-        final String key,user;final long created,seen;
-        Session(String key,String data) {
-            String[] fields=data.split("\\|",3);
-            this.key=key;user=fields[0];created=Long.parseLong(fields[1]);seen=Long.parseLong(fields[2]);
-        }
-        long expires(){return Math.min(created+MAX_AGE,seen+MAX_IDLE);}
-    }
+    // Older reader clients expect an expiry timestamp. Revocation, sign-out or a password reset ends a session.
+    static final long WIRE_EXPIRES = 253402300799L;
+    static String newSessionToken() { return Base64.getUrlEncoder().withoutPadding().encodeToString(random(32)); }
     private static long seconds(){return System.currentTimeMillis()/1000;}
-    private static String sessionKey(String token) {
+    static String sessionKey(String token) {
         try {
             byte[] hash=MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII));
             return "session."+Base64.getUrlEncoder().withoutPadding().encodeToString(hash);
         }catch(NoSuchAlgorithmException impossible){throw new AssertionError(impossible);}
     }
-    private static String tokenFrom(String header) {
+    static String tokenFrom(String header) {
         if(header==null || !header.regionMatches(true,0,"Bearer ",0,7) || header.length()!=50)return null;
         String token=header.substring(7);
         return token.matches("[A-Za-z0-9_-]{43}") ? token : null;
@@ -97,51 +90,39 @@ final class Accounts {
         for(Map.Entry<String,?> e:data.getAll().entrySet())
             if(e.getKey().startsWith("session.") && e.getValue() instanceof String && ((String)e.getValue()).startsWith(name+"|"))edit.remove(e.getKey());
     }
-    private Session session(String token,long now){
-        String key=sessionKey(token);String stored=data.getString(key,null);
-        if(stored==null)return null;
-        Session record=new Session(key,stored);
-        if(record.expires()<=now || !data.contains(readerKey(record.user))){data.edit().remove(key).apply();return null;}
-        if(now-record.seen>=DAY){
-            String refreshed=record.user+"|"+record.created+"|"+now;
-            data.edit().putString(key,refreshed).apply();
-            return new Session(key,refreshed);
+    private String sessionReader(String token) {
+        String key=sessionKey(token), stored=data.getString(key,null);
+        if (stored==null) return null;
+        int separator=stored.indexOf('|');
+        if (separator>0) {
+            String reader=stored.substring(0,separator);
+            if (data.contains(readerKey(reader))) return reader;
         }
-        return record;
+        data.edit().remove(key).apply();
+        return null;
     }
-    synchronized DirectServer.Reply signIn(String method,String header){
+
+    synchronized DirectServer.Reply signIn(String method,String header) {
         Auth login=authenticate(header);
         if(login.status!=200)return new DirectServer.Reply(login.status,"{\"error\":\"sign in required\"}");
-        long now=seconds();String token=tokenFrom(header);
-        try{
-            if(method.equals("DELETE")){
+        String token=tokenFrom(header);
+        try {
+            if(method.equals("DELETE")) {
                 if(token==null)return new DirectServer.Reply(401,"{}");
                 if(!data.edit().remove(sessionKey(token)).commit())return new DirectServer.Reply(503,"{}");
                 return new DirectServer.Reply(200,"{\"ok\":true}");
             }
-            org.json.JSONObject response=new org.json.JSONObject().put("ok",true);
-            long expires;
-            if(token!=null){
-                Session stored=session(token,now);
-                if(stored==null)return new DirectServer.Reply(401,"{}");
-                expires=stored.expires();
-            }else{
-                SharedPreferences.Editor save=data.edit();
-                List<Session> active=new ArrayList<>();
-                for(Map.Entry<String,?> e:data.getAll().entrySet()){
-                    if(!e.getKey().startsWith("session."))continue;
-                    Session old=new Session(e.getKey(),(String)e.getValue());
-                    if(old.expires()<=now)save.remove(old.key);
-                    else if(old.user.equals(login.reader))active.add(old);
-                }
-                active.sort(Comparator.comparingLong(v->v.seen));
-                for(int i=0;i<=active.size()-SESSION_LIMIT;i++)save.remove(active.get(i).key);
-                String fresh=Base64.getUrlEncoder().withoutPadding().encodeToString(random(32));
-                if(!save.putString(sessionKey(fresh),login.reader+"|"+now+"|"+now).commit())return new DirectServer.Reply(503,"{}");
-                response.put("token",fresh);expires=now+MAX_IDLE;
+            org.json.JSONObject response=new org.json.JSONObject().put("ok",true).put("role","reader")
+                    .put("name",login.reader).put("expires",WIRE_EXPIRES);
+            if(token==null) {
+                String fresh=newSessionToken();
+                long now=seconds();
+                if(!data.edit().putString(sessionKey(fresh),login.reader+"|"+now+"|"+now).commit())
+                    return new DirectServer.Reply(503,"{}");
+                response.put("token",fresh);
             }
-            return new DirectServer.Reply(200,response.put("expires",expires).toString());
-        }catch(org.json.JSONException impossible){throw new AssertionError(impossible);}
+            return new DirectServer.Reply(200,response.toString());
+        } catch(org.json.JSONException impossible) { throw new AssertionError(impossible); }
     }
     static final class Auth {
         final String reader;
@@ -156,8 +137,8 @@ final class Accounts {
         try {
             String bearer=tokenFrom(header);
             if(bearer!=null){
-                Session existing=session(bearer,seconds());
-                if(existing!=null)return new Auth(existing.user,200);
+                String reader=sessionReader(bearer);
+                if(reader!=null)return new Auth(reader,200);
             }
             if (header.length()<=1024 && header.regionMatches(true,0,"Basic ",0,6)) {
                 String decoded=new String(java.util.Base64.getDecoder().decode(header.substring(6)),StandardCharsets.UTF_8);

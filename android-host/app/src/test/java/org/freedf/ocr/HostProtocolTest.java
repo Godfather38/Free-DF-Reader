@@ -24,7 +24,7 @@ public class HostProtocolTest {
                         if(op.equals("clear")){values.clear();return e;}
                         if(op.equals("remove")){edits.put((String)args[0],null);return e;}
                         if(op.startsWith("put")){edits.put((String)args[0],args[1]);return e;}
-                        if(op.equals("commit")){for(String k:edits.keySet()){if(edits.get(k)==null)values.remove(k);else values.put(k,edits.get(k));}return true;}
+                        if(op.equals("commit")||op.equals("apply")){for(String k:edits.keySet()){if(edits.get(k)==null)values.remove(k);else values.put(k,edits.get(k));}return true;}
                         throw new UnsupportedOperationException(op);
                     });
                 default:throw new UnsupportedOperationException(m.getName());
@@ -69,8 +69,20 @@ public class HostProtocolTest {
         List<String> tokens=new ArrayList<>();
         for(int i=0;i<13;i++)tokens.add(new JSONObject(reopened.signIn("GET",basic("Lee",changed)).body).getString("token"));
         int valid=0;for(String token:tokens)if(reopened.authenticate("Bearer "+token).status==200)valid++;
-        assertEquals(12,valid);
+        assertEquals(tokens.size(),valid);
         reopened.revoke("Lee");for(String token:tokens)assertNotEquals(200,reopened.authenticate("Bearer "+token).status);
+    }
+    @Test public void olderPersistedSessionsSurviveInactivityAndAge() throws Exception {
+        SharedPreferences prefs=memory();Accounts store=new Accounts(prefs);
+        String password=store.issue("test",false),credential=basic("test",password);
+        long now=System.currentTimeMillis()/1000,day=86400;
+        for(int[] ages:new int[][]{{100,91},{366,1}}){
+            String token=new JSONObject(store.signIn("GET",credential).body).getString("token");
+            String key=Accounts.sessionKey(token);
+            prefs.edit().putString(key,"test|"+(now-ages[0]*day)+"|"+(now-ages[1]*day)).commit();
+            assertEquals(200,new Accounts(prefs).authenticate("Bearer "+token).status);
+            assertTrue(prefs.contains(key));
+        }
     }
     // Generated using WebCrypto subtle.sign (P-256 SHA-256). Only the public key is retained.
     private static final String DEVICE="0123456789abcdef0123456789abcdef";
@@ -105,6 +117,8 @@ public class HostProtocolTest {
         assertEquals(Wireless.id(key()),host.device());
     }
 }
+
+
 
 
 
