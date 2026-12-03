@@ -4,7 +4,7 @@ Read a scanned handout like a book, follow its references, and send back a fille
 
 ## Read a scanned page
 
-Drag over words on a scan or touch and hold a word. Choose **Copy**, **Highlight**, or **Add note**. To switch to larger, reflowable text, choose **Read text**. The first tap installs English recognition and reads the page. You can then read in Comfort view, copy the words, and find a phrase across scanned pages. Recognition runs locally and works offline after setup. The reader saves completed pages in the browser. In the sample, try searching for **greenhouse**. Choose **Save searchable PDF** to keep the original appearance and take the recognized text into another reader.
+Drag over words on a scan or touch and hold a word. Choose **Copy**, **Highlight**, or **Add note**. To switch to larger, reflowable text, choose **Comfort**. The web reader prepares scanned text in the background and downloads English on first use. You can then read in Comfort view, copy the words, and find a phrase across scanned pages. Recognition runs locally and works offline after setup. The reader saves completed pages in the browser. In the sample, try searching for **greenhouse**. Choose **Save searchable PDF** to keep the original appearance and take the recognized text into another reader.
 
 ## Work with a PDF
 
@@ -19,7 +19,7 @@ The [field guide](READER-GUIDE.md) walks through all five features in one three-
 
 ## Optional Android OCR host
 
-An Android phone can recognize pages for named readers. Choose **Use phone** on the scanned page. The reader finds the phone and asks for your reader account the first time. Returning readers can reuse their session on the same tunnel address. Owners sign in once with their keyfile to read scans and use remote Start, Stop, and Status. The browser remembers the owner across restarts. [Android host setup](android-host/README.md)
+An Android phone can recognize pages for named readers. Choose **More → Phone text recognition** for the open PDF. The reader finds the phone and asks for your reader account the first time. Returning readers can reuse their session on the same tunnel address. Owners sign in once with their keyfile to read scans and use remote Start, Stop, and Status. The browser remembers the owner across restarts. [Android host setup](android-host/README.md)
 
 ## Local and portable editions
 

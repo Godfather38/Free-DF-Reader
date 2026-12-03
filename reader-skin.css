@@ -20,3 +20,4 @@ body:has(#reader>#welcome:not([hidden])) #homeSettings{margin-left:auto}
   body:has(#reader>#welcome[hidden]) .titleblock strong{font-size:13px}
   body:has(#reader>#welcome[hidden]) #openButton{font-size:0;gap:0;min-width:40px;min-height:40px;justify-content:center;padding:8px}
 }
+::highlight(reader-find){background:#ffdf78;color:#20251c}

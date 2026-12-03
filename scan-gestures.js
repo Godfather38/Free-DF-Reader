@@ -63,7 +63,11 @@ const scanGestures = (() => {
       await paintScanSelection(g.page);
       g.ready = true;
       replay(g);
-    } catch { if (active === g) cancel(); }
+    } catch(error) {
+      if(active!==g)return;
+      cancel();
+      if(error.name!=='AbortError')toast(error.message);
+    }
   }
   document.addEventListener('pointerdown',cancel,true);
   document.addEventListener('scroll',e=>{

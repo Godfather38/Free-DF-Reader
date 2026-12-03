@@ -7,21 +7,8 @@ const workspaceTools=(()=>{
     return reading();
   }
   function remember(position){anchor={doc:S.id,mode:S.prefs.mode,position,top:$('#reader').scrollTop}}
-  async function switchView(mode){
-    view.disabled=mark.disabled=true;
-    const from=position(),doc=S.pdf;
-    try{
-      await setReadingMode(mode,from);
-      if(mode==='text' && S.pdf===doc && S.prefs.mode==='text'){
-        const page=S.pages[from.page-1];
-        page.proxy??=await doc.getPage(page.n);
-        const native=await scanReading.usableText(page,page.text||await page.proxy.getTextContent());
-        if(!native && S.pdf===doc && S.prefs.mode==='text'){
-          scanReading.recognizeForSelection(page).catch(()=>{});
-        }
-      }
-    }
-    finally{view.disabled=mark.disabled=false}
+  function switchView(mode){
+    setReadingMode(mode,position());
   }
   function sync(){
     const comfort=S.prefs.mode==='text';

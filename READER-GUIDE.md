@@ -10,13 +10,13 @@ Choose **More** for document actions. Press **Ctrl+K** or **⌘K** and type an a
 
 ## Read a scan
 
-Page 1 is a scan. In **Original PDF**, drag across the words you want, or touch and hold a word on a phone. The first selection starts recognition. Choose **Copy**, **Highlight**, or **Add note**. Try copying “greenhouse to sort” and pasting it into a message.
+Page 1 is a scan. In **Original PDF**, drag across the words you want, or touch and hold a word on a phone. The reader prepares selectable text as you read. Choose **Copy**, **Highlight**, or **Add note**. Try copying “greenhouse to sort” and pasting it into a message.
 
-For larger type, tap **Read text**. The reader downloads English the first time (about 6.7 MiB). Use **Find** to search for **greenhouse**. Results appear as pages are read. Leave the reader open to finish a long search. Completed pages stay on this device.
+For larger type, tap **Comfort** on any page. The web reader downloads English when it first encounters a scan (about 6.7 MiB). Continue reading or switch documents while the text is being prepared. **More → Copy page text** copies a whole page. Use **Find** to search for **greenhouse**. Results appear as pages are read. Leave the reader open to finish a long search. Completed pages stay on this device.
 
 Choose **Save searchable PDF** to share a PDF that looks like the original and has text people can select and search in other readers.
 
-Local recognition runs on your device after setup, including offline. When the phone is available, choose **Use phone** and sign in with your reader account the first time. The reader finds the phone for you. If you own the phone, sign in once with your owner keyfile. That same sign-in covers reading scans and remote controls. Your browser remembers it across restarts. Guests use their named reader account. If the phone disconnects and English is already installed, the reader continues on this device. Completed pages stay available.
+Local recognition runs on your device after setup, including offline. To use the phone for this document, choose **More → Phone text recognition** and sign in with your reader account the first time. The reader finds the phone for you. If you own the phone, sign in once with your owner keyfile. That same sign-in covers reading scans and remote controls. Your browser remembers it across restarts. Guests use their named reader account. If the phone disconnects and English is already installed, the reader continues on this device. Completed pages stay available.
 
 ## Share comments
 

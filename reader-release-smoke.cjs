@@ -21,16 +21,23 @@ async function main(){
   base='http://127.0.0.1:'+server.address().port+'/';
  }
  const browser=await chromium.launch({executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'});
+ let debugPage;
  try{
   const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const page=await ctx.newPage(), failures=[];
+  debugPage=page;
   page.on('pageerror',error=>failures.push(error.message));
   page.setDefaultTimeout(90000);
   await page.goto(base+'?sample=garden');
-  const scan=page.locator('.scan-reading-bar');
-  await scan.getByRole('button',{name:'Read scanned text'}).waitFor();
+  async function view(mode){
+    await page.locator('#readingSettings').click();await page.selectOption('#readingMode',mode);
+    await page.locator('#readingDialog .primary').click();
+  }
+  await page.locator('#pages .page canvas').first().waitFor();
   await page.screenshot({path:path.join(os.tmpdir(),'freedf-scan-before.png')});
-  await scan.getByRole('button',{name:'Select text on page'}).tap();
+  await view('text');
+  await page.waitForFunction(()=>/greenhouse/i.test(document.querySelector('.flow-page[data-page="1"]')?.innerText||''),null,{timeout:90000});
+  await view('pdf');
   const word=page.locator('.scanSelection span').filter({hasText:/^greenhouse[.,]?$/i}).first();
   await word.scrollIntoViewIfNeeded();
   async function dragCharacters(from,to){
@@ -68,7 +75,7 @@ async function main(){
   const clean=await browser.newContext({viewport:{width:1100,height:900},permissions:['clipboard-read','clipboard-write']});
   const fresh=await clean.newPage();
   await fresh.goto(base+'?sample=garden');
-  await fresh.getByRole('button',{name:'Select text on page'}).waitFor();
+  await fresh.locator('#pages .page canvas').first().waitFor();
   const firstPage=fresh.locator('#pages .page').first();
   await firstPage.scrollIntoViewIfNeeded();
   await firstPage.evaluate((page,y)=>{
@@ -101,16 +108,21 @@ async function main(){
   await page.getByRole('button',{name:'Save note'}).tap();
   await page.locator('.page .pin').first().waitFor({state:'attached'});
 
-  await scan.getByRole('button',{name:'Read scanned text'}).tap();
+  await view('text');
   assert(!(await page.locator('#scanReadingDialog').isVisible()),'One tap must start reading without an OCR chooser');
   await page.waitForFunction(()=>!document.querySelector('#flow').hidden&&/greenhouse/i.test(document.querySelector('.flow-page[data-page="1"]')?.innerText||''),null,{timeout:90000});
   await page.screenshot({path:path.join(os.tmpdir(),'freedf-scan-readable.png')});
+  if(await page.locator('#pages .page').count()>1){
+    await page.locator('#pageNumber').fill('2');await page.locator('#pageNumber').press('Enter');
+    await page.waitForFunction(()=>document.querySelector('#pageNumber').value==='2');
+    await page.locator('#pageNumber').fill('1');await page.locator('#pageNumber').press('Enter');
+  }
   await page.locator('#workspaceFind').tap();
   const query=page.locator('#sidecontent input[type=search]');await query.fill('greenhouse');await query.press('Enter');
   await page.locator('#searchResults button').first().waitFor();
   assert.deepEqual(failures,[]);
   console.log('Sample link opened a scan; a fresh reader downloaded English, recognized greenhouse, displayed readable text, and found the word through mobile search.');
- }finally{await browser.close();server?.close()}
+ }catch(error){if(debugPage)console.error(await debugPage.evaluate(()=>({mode:document.querySelector('#readingMode').value,flow:document.querySelector('#flow').innerText.slice(0,500),status:document.querySelector('#status').innerText})));throw error;}finally{await browser.close();server?.close()}
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1});
 

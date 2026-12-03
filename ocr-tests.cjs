@@ -19,6 +19,9 @@ async function main(){
   const expected='Basic '+Buffer.from(user+':'+password,'utf8').toString('base64');
   const sessions=new Set();let passwordExchanges=0,bearerChecks=0,closedSessions=0;
   const app=http.createServer((req,res)=>{
+    // Exercise phone-only recovery on a browser without a downloadable local pack.
+    if(req.url.endsWith('.bin')){res.writeHead(503).end();return}
+
     if(req.url==='/health'){assert.equal(req.headers.authorization,undefined);res.end(JSON.stringify({ok:true}));return}
     if(req.url==='/ocr-host.json'){configRequests++;res.setHeader('Content-Type','application/json');res.writeHead(allowConfig?200:503);res.end(JSON.stringify({endpoint:configOverride||process.env.OCR_TEST_HOST||endpoint}));return}
     const file=path.join(__dirname,'dist',req.url==='/'?'index.html':decodeURIComponent(req.url));
@@ -103,7 +106,9 @@ async function main(){
     pdf.addPage([480,640]).drawImage(image,{x:0,y:0,width:480,height:640});
     const before=passwordExchanges;
     await page.locator('#fileInput').setInputFiles({name:'owner-scan.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())});
-    await page.locator('.scan-reading-bar').getByRole('button',{name:/Send scanned pages to phone/}).click();
+    await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ocrOptions');await page.click('#ocrEnable');
+    await page.waitForFunction(()=>!document.querySelector('#ocrDialog').open);
+    await page.click('#readingSettings');await page.selectOption('#readingMode','text');await page.locator('#readingDialog .primary').click();
     await page.waitForFunction(()=>!document.querySelector('#flow').hidden && document.querySelector('.flow-page')?.textContent.includes('Lantern'));
     assert(!await page.locator('#ocrDialog').isVisible(),'Owner must read scans without a separate reader login');
     assert.equal(passwordExchanges,before);
@@ -172,9 +177,8 @@ async function main(){
     const file={name:'ocr-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())};
     const open=async()=>{await page.locator('#fileInput').setInputFiles(file);await page.waitForFunction(()=>document.querySelector('#totalPages').textContent.includes('6'));await page.waitForTimeout(450)};
     let firstSignIn=true,typed=0;
-    const enable=async(contextual=false)=>{
-      if(contextual){await page.locator('.scan-reading-bar').getByRole('button',{name:'Send scanned pages to phone',exact:true}).click();await page.locator('#ocrDialog').waitFor()}
-      else{await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ocrOptions')}
+    const enable=async()=>{
+      await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ocrOptions');
       assert.equal(await page.locator('#ocrPassword').getAttribute('type'),'password');
       await page.waitForFunction(target=>document.querySelector('#ocrDestination').textContent===target,target);
       const before=sent.length;await page.waitForTimeout(300);assert.equal(sent.length,before,'Displaying a destination must not upload a page');
@@ -198,13 +202,14 @@ async function main(){
     await page.waitForFunction(()=>document.querySelector('#ocrState').textContent.includes('offline'));
     assert(await page.locator('#ocrEnable').isDisabled());assert.equal(sent.length,0);
     allowConfig=true;await page.locator('#ocrDialog button').first().click();await page.reload();await open();
-    await enable(true);
+    await enable();
     await page.waitForFunction(()=>document.querySelector('#ocrState').textContent.includes('Page 2 ready'));
     assert.deepEqual(sent,['visible','prefetch']);
     assert(requests.every(r=>r.authenticated&&r.path==='/ocr'&&r.reader));
     await find();
-    assert.match(await page.locator('#searchResults .empty').textContent(),/2 matches.*3 of 6 pages searchable/);
-    await page.locator('#searchResults').getByRole('button',{name:'Stop book recognition'}).click();
+    assert.match(await page.locator('#searchResults .empty').filter({hasText:'matches'}).first().textContent(),/2 matches.*3 of 6 pages searchable/);
+    const stopBook=page.locator('#searchResults').getByRole('button',{name:'Stop book recognition'});
+    if(await stopBook.isVisible())await stopBook.click();
     await page.locator('#searchResults .result').first().click();
     await page.locator('.ocr-match').first().waitFor();
     if(live){const box=await page.locator('.ocr-match').first().evaluate(node=>({x:parseFloat(node.style.left),y:parseFloat(node.style.top),w:parseFloat(node.style.width)}));assert(box.x<6 && box.y<10 && box.w>4,'Recognized box should cover the fixture heading')}
@@ -219,10 +224,8 @@ async function main(){
     await page.waitForFunction(()=>document.querySelector('.flow-page[data-page="1"]')?.textContent.includes('Lantern'));
     assert.equal(sent.length,2,'No network needed for saved OCR after reopening');
     await page.fill('#pageNumber','5');await page.locator('#pageNumber').press('Enter');
-    const quick=page.locator('.scan-reading-bar').getByRole('button',{name:'Send scanned pages to phone & read',exact:true});await quick.waitFor();
     assert.equal(sent.length,2,'A saved preference cannot send pages from a newly opened PDF');
-    await quick.click();
-    assert(!(await page.locator('#ocrDialog').isVisible()),'Returning readers should not see a confirmation dialog');
+    await enable();
     assert.equal(typed,1,'A new browser process must reuse the saved session in the same profile');
     await page.waitForFunction(()=>document.querySelector('#ocrState').textContent.includes('Page 6 ready'));
     assert.deepEqual(sent,['visible','prefetch','visible','prefetch']);

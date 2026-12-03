@@ -22,7 +22,7 @@ async function main(){
  }
  const browser=await chromium.launch({executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'});
  try{
-  const ctx=await browser.newContext({viewport:{width:1200,height:800}});
+  const ctx=await browser.newContext({viewport:{width:1200,height:800},permissions:['clipboard-read','clipboard-write']});
   const page=await ctx.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base);
@@ -68,8 +68,33 @@ async function main(){
   await page.keyboard.press('Escape');
   await page.locator('#workspaceView').click();
   await page.waitForFunction(()=>!document.querySelector('#flow').hidden && /greenhouse/i.test(document.querySelector('.flow-page')?.innerText||''),null,{timeout:90000});
+  assert.equal(await page.locator('.scan-reading-bar').count(),0);
+  await page.locator('#more').click();
+  await page.locator('#copyCurrentPage').click();
+  await page.waitForFunction(async()=>/greenhouse/i.test(await navigator.clipboard.readText()));
+  assert.equal(await page.locator('#flow').isVisible(),true);
+  await page.locator('#workspaceFind').click();
+  const query=page.getByRole('searchbox',{name:'Search document text'});
+  await query.fill('greenhouse');await query.press('Enter');
+  await page.locator('#searchResults button.result').first().click();
+  assert.equal(await page.locator('#flow').isVisible(),true);
   assert.deepEqual(errors,[]);
-  console.log('Document actions, original download, library Undo, remembered storage choice and mobile sheet passed. Previews: '+os.tmpdir());
+  const isolated=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const slow=await isolated.newPage();let release,started;
+  const held=new Promise(resolve=>{release=resolve}),requested=new Promise(resolve=>{started=resolve});
+  await slow.route('**/scan/*.bin',async route=>{started();await held;await route.abort().catch(()=>{})});
+  try{
+    await slow.goto(base+'?sample=garden');
+    await slow.locator('#workspaceView').click();
+    await Promise.race([requested,slow.waitForTimeout(15000).then(()=>{throw Error('No model request')})]);
+    await slow.locator('#workspaceView').click({timeout:2000});
+    assert(await slow.locator('#pages').isVisible());
+    await slow.locator('#more').click({timeout:2000});
+    await slow.getByRole('button',{name:'Close document actions'}).click();
+    await slow.locator('#readerHomeButton').click({timeout:2000});
+    await slow.locator('#readerHomeDialog').waitFor();
+  }finally{release();await isolated.close()}
+  console.log('Passed: Comfort, page copy and Find; Original, More and Home remain responsive during an intentionally stalled recognition download.');
 
  }finally{await browser.close();server?.close()}
 }
