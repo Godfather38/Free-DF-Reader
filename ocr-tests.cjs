@@ -108,12 +108,12 @@ async function main(){
     assert(!await page.locator('#ocrDialog').isVisible(),'Owner must read scans without a separate reader login');
     assert.equal(passwordExchanges,before);
     assert.equal(await page.locator('#ocrAccount').textContent(),'Signed in as Owner');
-    await page.click('#more');await page.click('#ocrOptions');await page.click('#ocrStop');
+    await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ocrOptions');await page.click('#ocrStop');
   }
   try{
     await openBrowser();
     if(!live){
-      await page.click('#more');await page.click('#ownerOpen');
+      await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ownerOpen');
       const download=page.waitForEvent('download');
       await page.click('#ownerGenerate');
       const keyFile=await (await download).path();
@@ -138,7 +138,7 @@ async function main(){
       });
       assert(beforeRestart,'Owner key must be durably stored before leaving the page');
       await browser.close();await openBrowser();
-      await page.click('#more');await page.click('#ownerOpen');
+      await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ownerOpen');
       await page.waitForFunction(()=>!document.querySelector('[data-owner-action=status]').disabled);
       const keyInfo=await page.evaluate(async()=>{
         const storage=await new Promise(resolve=>{const req=indexedDB.open('free-df-reader');req.onsuccess=()=>resolve(req.result)});
@@ -147,7 +147,7 @@ async function main(){
       });
       assert.deepEqual(keyInfo,{extractable:false,type:'private',privateScalar:undefined});
       await page.click('#ownerDialog button:text-is("Close")');await verifyOwnerScan();
-      await page.click('#more');await page.click('#ownerOpen');
+      await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ownerOpen');
       sent.length=0;requests.length=0;bearerChecks=0;await page.evaluate(()=>localStorage.removeItem('df-scan-method'));
       await page.click('#ownerForget');
       await page.waitForFunction(()=>document.querySelector('[data-owner-action=start]').disabled);
@@ -174,7 +174,7 @@ async function main(){
     let firstSignIn=true,typed=0;
     const enable=async(contextual=false)=>{
       if(contextual){await page.locator('.scan-reading-bar').getByRole('button',{name:'Send scanned pages to phone',exact:true}).click();await page.locator('#ocrDialog').waitFor()}
-      else{await page.click('#more');await page.click('#ocrOptions')}
+      else{await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ocrOptions')}
       assert.equal(await page.locator('#ocrPassword').getAttribute('type'),'password');
       await page.waitForFunction(target=>document.querySelector('#ocrDestination').textContent===target,target);
       const before=sent.length;await page.waitForTimeout(300);assert.equal(sent.length,before,'Displaying a destination must not upload a page');
@@ -191,10 +191,10 @@ async function main(){
       await page.click('#ocrEnable');
       await page.waitForFunction(()=>!document.querySelector('#ocrDialog').open);
     };
-    const find=async()=>{await page.click('[data-tab=search]');await page.fill('input[type=search]','Lantern');await page.locator('input[type=search]').press('Enter');await page.waitForFunction(()=>document.querySelector('#searchResults .empty')?.textContent.includes('matches'))};
+    const find=async()=>{await page.click('[data-tab=search]');await page.fill('#sidecontent input[type=search]','Lantern');await page.locator('#sidecontent input[type=search]').press('Enter');await page.waitForFunction(()=>document.querySelector('#searchResults .empty')?.textContent.includes('matches'))};
     await open();
     assert.equal(sent.length,0);assert.equal(passwordExchanges,0);assert.equal(bearerChecks,0);
-    allowConfig=false;await page.goto(origin);await page.evaluate(()=>localStorage.removeItem('free-df-reader.ocr-host.v1'));await open();await page.click('#more');await page.click('#ocrOptions');
+    allowConfig=false;await page.goto(origin);await page.evaluate(()=>localStorage.removeItem('free-df-reader.ocr-host.v1'));await open();await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ocrOptions');
     await page.waitForFunction(()=>document.querySelector('#ocrState').textContent.includes('offline'));
     assert(await page.locator('#ocrEnable').isDisabled());assert.equal(sent.length,0);
     allowConfig=true;await page.locator('#ocrDialog button').first().click();await page.reload();await open();
@@ -258,16 +258,16 @@ async function main(){
       assert(requests.at(-1).size<=3*1024*1024,'Compressed noisy scan must fit the host byte limit');
     }
     if(!live){
-      await page.click('#more');await page.click('#ocrOptions');await page.click('#ocrSignout');
+      await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ocrOptions');await page.click('#ocrSignout');
       await page.waitForFunction(()=>document.querySelector('#toast').textContent==='Signed out.');
       assert.equal(closedSessions,1);assert.equal(typed,2,'Revocation must require a fresh password');
       await page.reload();
       await open();
       await enable();
       assert.equal(typed,3,'Explicit sign-out removes remembered sign-in even after reload');
-      await page.click('#more');await page.click('#ocrOptions');await page.click('#ocrStop');
+      await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ocrOptions');await page.click('#ocrStop');
       configOverride=origin;
-      await page.click('#more');await page.click('#ocrOptions');
+      await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ocrOptions');
       await page.waitForFunction(origin=>document.querySelector('#ocrDestination').textContent===origin,origin);
       assert(await page.locator('#ocrLogin').isVisible(),'Different service cannot reuse reader credentials');
       assert.equal(await page.locator('#ocrPassword').inputValue(),'');
@@ -278,16 +278,16 @@ async function main(){
       await page.goto(origin+'/#host='+encodeURIComponent(handoff));
       await page.waitForTimeout(300);
       assert.equal(handOffCalls.length,0);
-      await page.click('#more');await page.click('#ownerOpen');
+      await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ownerOpen');
       await page.waitForFunction(target=>document.querySelector('#ownerUrl').value===target,handoff);
       await page.click('#ownerDialog button:text-is("Close")');
-      await page.click('#more');await page.click('#ocrOptions');
+      await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ocrOptions');
       await page.waitForFunction(target=>document.querySelector('#ocrDestination').textContent===target,handoff);
       assert(await page.locator('#ocrLogin').isVisible());assert.equal(await page.locator('#ocrPassword').inputValue(),'');
       assert.equal(handOffCalls.length,0);assert.equal(configRequests,configBeforeHandoff);
       await page.click('#ocrDialog button:text-is("Close")');
       await page.goto(origin+'/#host='+encodeURIComponent('https://user:pwd@direct-test.example/path'));
-      await page.click('#more');await page.click('#ocrOptions');
+      await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ocrOptions');
       await page.waitForFunction(()=>document.querySelector('#ocrDestination').textContent==='Unavailable');
       assert(await page.locator('#ocrEnable').isDisabled());assert.equal(handOffCalls.length,0);
       const stored=await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]));
@@ -309,7 +309,7 @@ async function main(){
         await new Promise((resolve,reject)=>{const tx=database.transaction('states','readwrite');tx.objectStore('states').put({...saved,expires:Math.floor(Date.now()/1000)-1});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});
         database.close();
       },saved[0]);
-      await page.click('#more');await page.click('#ocrOptions');
+      await page.locator('#more:visible, #homeSettings:visible').click();await page.click('#ocrOptions');
       await page.waitForFunction(target=>document.querySelector('#ocrDestination').textContent===target,target);
       assert(await page.locator('#ocrLogin').isHidden(),'Legacy expiry must retain the session until the phone verifies it');
       assert.equal(sent.length,beforeExpiry,'Merely opening settings must not send a page');

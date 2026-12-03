@@ -66,7 +66,7 @@ async function main(){
     await page.locator('.scan-reading-bar').getByRole('button',{name:/Send scanned pages to phone/}).click();
     await page.fill('#ocrName','Synthetic reader');await page.fill('#ocrPassword','fixture');await page.click('#ocrEnable');
     await page.waitForFunction(()=>!document.querySelector('#ocrDialog').open);
-    await page.click('[data-tab=search]');await page.fill('input[type=search]','Violet');await page.locator('input[type=search]').press('Enter');
+    await page.click('[data-tab=search]');await page.fill('#sidecontent input[type=search]','Violet');await page.locator('#sidecontent input[type=search]').press('Enter');
     await page.waitForFunction(()=>document.querySelector('#searchResults .empty')?.textContent.includes('pages searchable'));
     releaseFailure();
     await page.waitForFunction(()=>document.querySelector('#searchResults .result')?.textContent.includes('Violet'));
@@ -74,7 +74,7 @@ async function main(){
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('df-scan-method')).method),'phone','A temporary outage preserves phone preference');
     const privatePdf=await PDFDocument.create();const [privatePage]=await privatePdf.copyPages(pdf,[1]);privatePdf.addPage(privatePage);
     await open('new-private.pdf',await privatePdf.save());
-    await page.click('[data-tab=search]');await page.fill('input[type=search]','Copper');await page.locator('input[type=search]').press('Enter');
+    await page.click('[data-tab=search]');await page.fill('#sidecontent input[type=search]','Copper');await page.locator('#sidecontent input[type=search]').press('Enter');
     await page.waitForFunction(()=>document.querySelector('#searchResults .result')?.textContent.includes('Copper'));
     assert.equal(requests.filter(x=>x==='/ocr').length,1,'Find in a new PDF must stay local despite a saved phone login and preference');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('df-scan-method')).method),'phone');
@@ -88,7 +88,7 @@ async function main(){
     assert.equal(requests.filter(x=>x.endsWith('.bin')).length,1);
     assert(await page.locator('.scan-reading-bar').getByRole('button',{name:'Read scanned text',includeHidden:true}).isHidden());
     await page.waitForFunction(()=>[...document.querySelector('.scan-reading-bar').querySelectorAll('button')].find(b=>b.textContent==='Pause').hidden);
-    await page.click('[data-tab=search]');await page.fill('input[type=search]','Silver');await page.locator('input[type=search]').press('Enter');
+    await page.click('[data-tab=search]');await page.fill('#sidecontent input[type=search]','Silver');await page.locator('#sidecontent input[type=search]').press('Enter');
     
     await page.waitForFunction(()=>document.querySelector('#searchResults .result')?.textContent.includes('Silver'));
     const book=await PDFDocument.create(),font=await book.embedFont(StandardFonts.Helvetica),p=book.addPage([620,790]);
@@ -113,12 +113,12 @@ async function main(){
     const longBook=await PDFDocument.create();
     const repeated=await longBook.copyPages(pdf,Array.from({length:12},(_,i)=>i%4));for(const p of repeated)longBook.addPage(p);
     await open('cancel-recognition.pdf',await longBook.save());
-    await page.click('[data-tab=search]');await page.fill('input[type=search]','Porcupine');await page.locator('input[type=search]').press('Enter');
+    await page.click('[data-tab=search]');await page.fill('#sidecontent input[type=search]','Porcupine');await page.locator('#sidecontent input[type=search]').press('Enter');
     await page.waitForFunction(()=>document.querySelector('#searchResults .empty')?.textContent.includes('pages searchable'));
     assert(!(await page.locator('#searchResults').innerText()).includes('No matches.'));
     await page.locator('#searchResults').getByRole('button',{name:'Stop book recognition'}).click();
     await page.waitForTimeout(1400);
-    await page.locator('input[type=search]').press('Enter');
+    await page.locator('#sidecontent input[type=search]').press('Enter');
     await page.waitForFunction(()=>/of 12 pages searchable/.test(document.querySelector('#searchResults .empty')?.textContent||''));
     assert(await page.locator('#searchResults').getByRole('button',{name:'Resume book recognition'}).isVisible());
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);

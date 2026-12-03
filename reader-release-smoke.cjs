@@ -105,8 +105,8 @@ async function main(){
   assert(!(await page.locator('#scanReadingDialog').isVisible()),'One tap must start reading without an OCR chooser');
   await page.waitForFunction(()=>!document.querySelector('#flow').hidden&&/greenhouse/i.test(document.querySelector('.flow-page[data-page="1"]')?.innerText||''),null,{timeout:90000});
   await page.screenshot({path:path.join(os.tmpdir(),'freedf-scan-readable.png')});
-  await scan.getByRole('button',{name:'Find in book'}).tap();
-  const query=page.locator('input[type=search]');await query.fill('greenhouse');await query.press('Enter');
+  await page.locator('#workspaceFind').tap();
+  const query=page.locator('#sidecontent input[type=search]');await query.fill('greenhouse');await query.press('Enter');
   await page.locator('#searchResults button').first().waitFor();
   assert.deepEqual(failures,[]);
   console.log('Sample link opened a scan; a fresh reader downloaded English, recognized greenhouse, displayed readable text, and found the word through mobile search.');

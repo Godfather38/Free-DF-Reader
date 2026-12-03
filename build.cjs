@@ -1,7 +1,17 @@
 const fs=require('fs'),path=require('path');
 const root=__dirname,dist=path.join(root,'dist');fs.mkdirSync(dist,{recursive:true});
-const featureModules = {SEARCHABLE_PDF:'searchable-pdf.js', SCAN_GESTURES:'scan-gestures.js', HOST_DISCOVERY:'host-discovery.js', ANNOTATION_INTEROP:'annotation-interop.js', PAPERWORK_NAVIGATION:'paperwork-navigation.js', SCAN_READING:'scan-reading.js', MOBILE_ACCESS:'mobile-access.js'};
-const template = fs.readFileSync(path.join(root, 'index.source.html'), 'utf8').replace(/\/\*(SEARCHABLE_PDF|SCAN_GESTURES|HOST_DISCOVERY|ANNOTATION_INTEROP|PAPERWORK_NAVIGATION|SCAN_READING|MOBILE_ACCESS)\*\//g, (_, feature) => feature === 'SCAN_READING' ? require('./build-scan.cjs')(root, dist) : fs.readFileSync(path.join(root, featureModules[feature]), 'utf8'));
+const featureModules = {READER_SKIN:'reader-skin.css', READING_WORKSPACE:'reading-workspace.js', READER_HOME:'reader-home.js', SEARCHABLE_PDF:'searchable-pdf.js', SCAN_GESTURES:'scan-gestures.js', HOST_DISCOVERY:'host-discovery.js', ANNOTATION_INTEROP:'annotation-interop.js', PAPERWORK_NAVIGATION:'paperwork-navigation.js', SCAN_READING:'scan-reading.js', MOBILE_ACCESS:'mobile-access.js'};
+function featureSource(feature) {
+  if (feature === 'SCAN_READING') return require('./build-scan.cjs')(root, dist);
+  const source = fs.readFileSync(path.join(root, featureModules[feature]), 'utf8');
+  if (feature === 'READER_HOME') {
+    const sample = fs.readFileSync(path.join(root, 'examples', 'garden-workday.pdf'));
+    return source.replace('__GARDEN_SAMPLE_B64__', () => sample.toString('base64'));
+  }
+  return source;
+}
+const template = fs.readFileSync(path.join(root, 'index.source.html'), 'utf8')
+  .replace(/\/\*([A-Z_]+)\*\//g, (marker, feature) => Object.hasOwn(featureModules, feature) ? featureSource(feature) : marker);
 const pdf=path.join(root,'node_modules/pdfjs-dist'),lib=path.join(root,'node_modules/pdf-lib/dist/pdf-lib.esm.min.js');
 fs.mkdirSync(path.join(dist,'vendor'),{recursive:true});
 for(const folder of ['cmaps','standard_fonts','wasm'])fs.cpSync(path.join(pdf,folder),path.join(dist,'vendor',folder),{recursive:true});

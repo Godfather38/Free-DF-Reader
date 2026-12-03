@@ -5,8 +5,17 @@ const scanReading=(()=>{
   const bar=el('section','scan-reading-bar');bar.hidden=true;bar.setAttribute('aria-label','Scanned page');
   const caption=el('span');caption.setAttribute('role','status');bar.append(caption);
   const action=(parent,label,fn)=>{const button=el('button','secondary',label);button.type='button';button.onclick=fn;parent.append(button);return button};
-  const read=action(bar,'Read scanned text',()=>choose('read',target(),preferredPhone()&&!state.barReady?'phone':'local'));
+  const read=action(bar,'Read scanned text',()=>choose('read',target(),readMethod()));
   const selectPassage=action(bar,'Select text on page',()=>choose('select',target(),preferredPhone()?'phone':'local'));
+  function label(button,visible,accessible) {
+    button.textContent=visible;
+    button.setAttribute('aria-label',accessible);
+    button.title=accessible;
+  }
+  function readMethod(){return preferredPhone()&&!state.barReady?'phone':'local'}
+  label(selectPassage,'Select text','Select text on page');
+  selectPassage.className='primary';
+  bar.insertBefore(selectPassage,read);
   let preference={method:'local'};
   try{const saved=JSON.parse(localStorage.getItem('df-scan-method')||'null');if(saved?.method==='phone'&&typeof saved.origin==='string')preference=saved}catch{}
   function remember(method,origin){
@@ -15,7 +24,8 @@ const scanReading=(()=>{
   }
   const phone=action(bar,'Send scanned pages to phone',()=>choose('read',target(),preferredPhone()?'local':'phone'));
   const savedPack=action(bar,'Open saved English pack',()=>$('#scanPackFile').click());savedPack.hidden=true;
-  const destination=el('details','scan-destination'),address=el('small');destination.append(el('summary','','Phone details'),address);bar.append(destination);
+  const destination=el('small','scan-destination');destination.id='scanPhoneDestination';
+  bar.append(destination);
   function preferredPhone(){return state.service && preference.method==='phone' && preference.origin===state.service}
   function phoneMessage(text){state.phoneNote=text;caption.textContent=text}
   function rememberPhone(origin){remember('phone',origin);state.phoneNote=''}
@@ -35,13 +45,14 @@ const scanReading=(()=>{
     const prefer=Boolean(preferredPhone()&&!ocr.host),ready=state.barReady;
     savedPack.hidden=!state.localError||state.installing||ready;
     phone.hidden=!state.service||Boolean(ocr.host)||ready||state.installing;
-    phone.textContent=prefer?'Read on this device':'Send scanned pages to phone';
-    destination.hidden=phone.hidden;
-    if(address.textContent!==state.service){address.textContent=state.service||'';destination.open=Boolean(location.hash.includes('host=') && state.service!==preference.origin)}
-    if(!ready)read.textContent=(state.localError||state.fault)?'Retry reading':prefer?'Send scanned pages to phone & read':'Read scanned text';
-    else read.textContent='Read scanned text';
-    read.setAttribute('aria-describedby',read.hidden||!prefer?'':'scanPhoneDestination');
-    destination.id='scanPhoneDestination';
+    label(phone,prefer?'Use this device':'Use phone',prefer?'Read on this device':'Send scanned pages to phone');
+    destination.textContent=state.service?'Phone destination: '+state.service:'';
+    destination.hidden=phone.hidden||!location.hash.includes('host=')||state.service===preference.origin;
+    if(state.service)phone.title+=' · '+state.service;
+    const retry=!ready&&Boolean(state.localError||state.fault);
+    label(read,retry?'Retry':prefer?'Read on phone':'Read text',retry?'Retry reading':prefer?'Send scanned pages to phone & read':'Read scanned text');
+    read.setAttribute('aria-describedby',prefer?'scanPhoneDestination':'');
+
   }
   function downloadNotice(text){
     state.installText=text;
@@ -65,8 +76,10 @@ const scanReading=(()=>{
     }finally{stream.releaseLock()}
   }
 
-  const copy=action(bar,'Copy page text',()=>copyText(target()));
-  const find=action(bar,'Find in book',()=>{if(innerWidth<=720)document.body.classList.add('mobileSide');document.querySelector('[data-tab=search]')?.click();document.querySelector('input[type=search]')?.focus()});
+  const copy=action(bar,'Copy page text',()=>state.barReady?copyText(target()):choose('copy',target(),readMethod()));
+  label(copy,'Copy page','Copy page text');
+
+  bar.insertBefore(copy,phone);
   const cancelBook=action(bar,'Stop book recognition',()=>endBook());
   const pause=action(bar,'Pause',()=>{state.paused=state.paused===S.id?null:S.id;state.fault=null;state.job?.controller.abort();schedule()});
   $('#reader').before(bar);
@@ -75,6 +88,7 @@ const scanReading=(()=>{
   document.body.append(dialog);
   const css=el('style');
   css.textContent='.scan-reading-bar{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;padding:7px 13px;border-bottom:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px}.scan-reading-bar[hidden],.scan-reading-bar button[hidden]{display:none}.scan-reading-bar span{margin-right:auto}.scan-destination{font-size:11px;color:var(--muted);max-width:100%;overflow-wrap:anywhere}.scan-reading-bar button{font-size:12px;padding:5px 9px}.scan-reading-actions{display:grid;gap:8px}.scan-reading-actions button{text-align:left}.scan-action{cursor:pointer;margin:.45em 0;max-width:100%}';
+  css.textContent+='.scan-reading-bar{column-gap:4px;row-gap:2px}.scan-reading-bar button{min-height:32px}.scan-reading-bar button.secondary{border-color:transparent;background:transparent}.scan-reading-bar button.secondary:hover{background:var(--soft)}.scan-reading-bar [role=status]{flex:1 1 145px}.scan-reading-bar small[hidden]{display:none}@media(max-width:720px){.scan-reading-bar{padding:4px 9px}.scan-reading-bar [role=status]{flex-basis:100%;font-size:12px}.scan-reading-bar button{padding:5px 7px;min-height:34px}}';
   document.head.append(css);
   const downloadSize=(pack.bytes/1048576).toFixed(1)+' MiB';
   function installStatus(text){if(state.installing)downloadNotice(text);else $('#scanPackStatus').textContent=text}
@@ -315,7 +329,7 @@ const scanReading=(()=>{
     if(!ready && state.installing)caption.textContent=state.installText||'Preparing English…';
     else if(!ready&&state.localError)caption.textContent=state.localError;
     else if(!ready&&state.phoneNote&&!ocr.host)caption.textContent=state.phoneNote;
-    read.hidden=state.installing||working||empty||(ready&&S.prefs.mode==='text');copy.hidden=find.hidden=!ready||empty;
+    read.hidden=state.installing||working||empty||(ready&&S.prefs.mode==='text');copy.hidden=empty||(!ready&&(working||state.installing));
     updatePause();
   }
   function updatePause(){
@@ -375,7 +389,7 @@ const scanReading=(()=>{
     if(!page.scanHasText&&!remembered)discover();
     if(page.scanHasText)bar.hidden=true;
     else if(remembered)notice(remembered.words.length?'Page '+anchor+' · Text ready':'No readable words found on page '+anchor,true,false,!remembered.words.length);
-    else notice((ocr.host?'Recognizing page '+anchor+' online…':(!installed||!local)?'Page '+anchor+' is a scan':state.paused===docId?(state.fault||'Offline recognition paused'):'Reading page '+anchor+' on this device…'),false,Boolean(ocr.host)||(installed&&local&&state.paused!==docId));
+    else notice((ocr.host?'Recognizing page '+anchor+' online…':(!installed||!local)?'Drag or hold a word to select it':state.paused===docId?(state.fault||'Offline recognition paused'):'Reading page '+anchor+' on this device…'),false,Boolean(ocr.host)||(installed&&local&&state.paused!==docId));
     if(state.job || !installed || ocr.host || state.paused===docId || !local)return;
     const job={anchor,doc,controller:new AbortController()};state.job=job;
     try{
