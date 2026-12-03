@@ -3,9 +3,12 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 const {chromium}=require('playwright'),{PDFDocument,StandardFonts}=require('pdf-lib');
 const base=path.join(__dirname,'dist');
 async function main(){
-  const requests=[];
+  const requests=[];let failDownload=false;
   const server=http.createServer((req,res)=>{
     requests.push(req.url);
+    if(req.url==='/ocr-host.json'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({endpoint:origin}));return}
+    if(req.url==='/health'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true}));return}
+    if(failDownload&&req.url.endsWith('.bin')){res.writeHead(503).end();return}
     const pathname=new URL(req.url,'http://localhost').pathname;
     const file=path.join(base,pathname==='/'?'index.html':pathname);
     if(!fs.existsSync(file)){res.writeHead(404).end();return}
@@ -43,11 +46,12 @@ async function main(){
     const start=page.locator('.scan-reading-bar').getByRole('button',{name:'Read scanned text'});
     await start.waitFor();
     assert(!requests.some(x=>x.endsWith('.bin')),'Optional pack must not download merely by opening a PDF');
-    await page.click('[data-tab=search]');await page.fill('input[type=search]','Lantern');await page.locator('input[type=search]').press('Enter');
-    await page.getByRole('button',{name:'Recognize page 1 for search'}).click();
-    await page.click('#scanInstall');
-    await page.waitForFunction(()=>document.querySelector('#searchResults .result')?.textContent.includes('Lantern'),null,{timeout:75000});
-    await start.click();
+    failDownload=true;await start.click();
+    await page.locator('.scan-reading-bar').getByRole('button',{name:'Retry reading'}).waitFor();
+    assert(!(await page.locator('#scanReadingDialog').isVisible()),'An offline failure should offer inline retry');
+    requests.length=0;failDownload=false;
+    await page.locator('.scan-reading-bar').getByRole('button',{name:'Retry reading'}).click();
+    assert(!(await page.locator('#scanReadingDialog').isVisible()),'The primary scan action must not open an engine chooser');
     await page.waitForFunction(()=>!document.querySelector('#flow').hidden&&document.querySelector('.flow-page[data-page="1"]').textContent.includes('Lantern'));
     await ctx.grantPermissions(['clipboard-read','clipboard-write'],{origin});
     await page.locator('.scan-reading-bar').getByRole('button',{name:'Copy page text'}).click();
@@ -80,6 +84,7 @@ async function main(){
     await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Ready'));
     await open('portable-scan.pdf',bytes);
     await page.locator('.scan-reading-bar').getByRole('button',{name:'Read scanned text'}).click();
+    await page.locator('.scan-reading-bar').getByRole('button',{name:'Open saved English pack'}).waitFor();
     const packFile=fs.readdirSync(path.join(base,'scan')).find(f=>f.endsWith('.bin'));
     await page.locator('#scanPackFile').setInputFiles({name:packFile,mimeType:'application/octet-stream',buffer:Buffer.from('damaged')});
     await page.waitForFunction(()=>document.querySelector('#scanPackStatus').textContent.includes('Choose the English pack'));

@@ -43,9 +43,9 @@ const PAPERWORK = (() => {
     widgets.clear();values.clear();sensitive.clear();signed=false;xfa=false;scripted=false;fields={};
     signatures=(draft?.signatures||[]).filter(s=>Number.isInteger(s.page)&&s.page>0&&s.page<=pdf.numPages&&Array.isArray(s.rect)&&s.rect.length===4&&s.rect.every(Number.isFinite)&&(typeof s.text==='string'||Array.isArray(s.lines)));
     ready=(async()=>{
-      const [all,meta]=await Promise.all([pdf.getFieldObjects(),pdf.getMetadata().catch(()=>null)]);
+      const [all,meta]=await Promise.all([pdf.getFieldObjects().catch(()=>null),pdf.getMetadata().catch(()=>null)]);
       if(currentPdf!==pdf)return;
-      fields=all||{};scripted=Object.values(fields).some(group=>group.some(ref=>ref.type==='button'||(ref.actions&&Object.keys(ref.actions).length)));xfa=!!(pdf.isPureXfa||meta?.info?.IsXFAPresent);
+      fields=all||{};scripted=Object.values(fields).some(group=>group.some(ref=>ref.actions&&Object.keys(ref.actions).length));xfa=!!(pdf.isPureXfa||meta?.info?.IsXFAPresent);
       const ids=new Set();
       for(const group of Object.values(fields))for(const ref of group){if(ref.editable&&!ref.hidden)ids.add(ref.id);if(ref.password)sensitive.add(ref.id);}
       if(Object.keys(fields).length||meta?.info?.IsSignaturesPresent||signatureHint(S.bytes)){
@@ -56,8 +56,8 @@ const PAPERWORK = (() => {
         const [id,val]=pair;if(!['string','boolean'].includes(typeof val)&&!(Array.isArray(val)&&val.every(x=>typeof x==='string')))continue;
         values.set(id,val);pdf.annotationStorage.setValue(id,{value:val});
       }
-      if(signed||xfa){signatures=[];toast(signed?'Digitally signed PDF. Its original signature is protected.':'This XFA form needs an XFA-compatible reader.');}else if(scripted)toast('This form contains actions. Automatic calculations or submission may require another reader.');
-    })().catch(()=>{if(currentPdf===pdf){xfa=true;toast('Form information could not be read. This PDF remains available for reading.');}});
+      if(signed||xfa){signatures=[];toast(signed?'Digitally signed PDF. Its original signature is protected.':'This XFA form needs an XFA-compatible reader.');}
+    })().catch(()=>{if(currentPdf===pdf){toast('Some form details could not be read.');}});
   }
   function assertWritable(){if(signed)throw Error('This PDF already has a digital signature. Download the original to preserve it.');if(xfa)throw Error('This form needs an XFA-compatible reader.');}
   function sync(ref,value){

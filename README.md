@@ -4,7 +4,7 @@ Read a scanned handout like a book, follow its references, and send back a fille
 
 ## Read a scanned page
 
-Choose **Read scanned text** on the page. **Download English & read** installs English recognition once. You can then read in Comfort view, copy the words, and find a phrase across scanned pages. Recognition runs locally and works offline after setup. The reader saves completed pages in the browser. In the sample, try searching for **greenhouse**.
+Choose **Read scanned text** on the page. The first tap installs English recognition and reads the page. You can then read in Comfort view, copy the words, and find a phrase across scanned pages. Recognition runs locally and works offline after setup. The reader saves completed pages in the browser. In the sample, try searching for **greenhouse**.
 
 ## Work with a PDF
 
@@ -17,7 +17,7 @@ The [field guide](READER-GUIDE.md) walks through all five features in one three-
 
 ## Optional Android OCR host
 
-An Android phone can recognize pages for named readers. Open the reader link from the phone, choose **Use a paired phone**, sign in, and enable recognition for the open PDF. The reader shows where page images will be sent. Returning readers can reuse their session on the same tunnel address. Owner controls accept Start, Stop, and Status commands signed by a private keyfile. [Android host setup](android-host/README.md)
+An Android phone can recognize pages for named readers. Choose **Send scanned pages to phone** on the scanned page. The reader finds the phone and asks for your reader account the first time. Returning readers can reuse their session on the same tunnel address. Owners sign in once with their keyfile to read scans and use remote Start, Stop, and Status. The browser remembers the owner across restarts. [Android host setup](android-host/README.md)
 
 ## Local and portable editions
 

@@ -4,9 +4,9 @@
 
 ## Read a scan
 
-Page 1 is a picture of a printed notice. Choose **Read scanned text**, then **Download English & read**. The first download is about 6.7 MiB. The page opens as readable text. Increase the type size with **Aa**, use **Copy page text**, or choose **Find in book** and search for **greenhouse**. For a longer book, search can recognize the remaining scanned pages while the reader stays open. Finished pages are saved on this device.
+Page 1 is a picture of a printed notice. Tap **Read scanned text**. The reader downloads English the first time (about 6.7 MiB) and reads the page in the same step. The page opens as readable text. Increase the type size with **Aa**, use **Copy page text**, or choose **Find in book** and search for **greenhouse**. For a longer book, search can recognize the remaining scanned pages while the reader stays open. Finished pages are saved on this device.
 
-Local recognition runs on your device after setup, including offline. **Use a paired phone** is available when you want your Android OCR host to do the work. That choice shows the destination and asks before sending page images. In either mode you can return to the original page.
+Local recognition runs on your device after setup, including offline. When the phone is available, choose **Send scanned pages to phone** and sign in with your reader account the first time. The reader finds the phone for you. If you own the phone, sign in once with your owner keyfile. That same sign-in covers reading scans and remote controls. Your browser remembers it across restarts. Guests use their named reader account. In either mode you can return to the original page.
 
 ## Share comments
 

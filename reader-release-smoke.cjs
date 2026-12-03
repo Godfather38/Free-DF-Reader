@@ -31,7 +31,7 @@ async function main(){
   await scan.getByRole('button',{name:'Read scanned text'}).waitFor();
   await page.screenshot({path:path.join(os.tmpdir(),'freedf-scan-before.png')});
   await scan.getByRole('button',{name:'Read scanned text'}).tap();
-  await page.locator('#scanInstall').tap();
+  assert(!(await page.locator('#scanReadingDialog').isVisible()),'One tap must start reading without an OCR chooser');
   await page.waitForFunction(()=>!document.querySelector('#flow').hidden&&/greenhouse/i.test(document.querySelector('.flow-page[data-page="1"]')?.innerText||''),null,{timeout:90000});
   await page.screenshot({path:path.join(os.tmpdir(),'freedf-scan-readable.png')});
   await scan.getByRole('button',{name:'Find in book'}).tap();

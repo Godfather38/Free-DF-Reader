@@ -11,7 +11,7 @@ async function main(){
   const requests=[],errors=[];
   const {webcrypto,createHash}=require('node:crypto');let deviceId;
   let publicKey,hosting=false,controlCount=0;const nonces=new Set();
-  let configRequests=0,allowConfig=true,configOverride='',denyNextPage=false;
+  let configRequests=0,allowConfig=true,configOverride='',denyNextPage=false,nextPhoneStatus=0;
   const live=Boolean(process.env.OCR_TEST_HOST);
   const user=live?process.env.OCR_TEST_USER:'Renée';
   const password=live?process.env.OCR_TEST_PASSWORD:'fixture-'+require('node:crypto').randomUUID()+'-é';
@@ -19,6 +19,7 @@ async function main(){
   const expected='Basic '+Buffer.from(user+':'+password,'utf8').toString('base64');
   const sessions=new Set();let passwordExchanges=0,bearerChecks=0,closedSessions=0;
   const app=http.createServer((req,res)=>{
+    if(req.url==='/health'){assert.equal(req.headers.authorization,undefined);res.end(JSON.stringify({ok:true}));return}
     if(req.url==='/ocr-host.json'){configRequests++;res.setHeader('Content-Type','application/json');res.writeHead(allowConfig?200:503);res.end(JSON.stringify({endpoint:configOverride||process.env.OCR_TEST_HOST||endpoint}));return}
     const file=path.join(__dirname,'dist',req.url==='/'?'index.html':decodeURIComponent(req.url));
     if(!fs.existsSync(file)){res.writeHead(404).end();return}
@@ -33,17 +34,24 @@ async function main(){
     res.setHeader('Access-Control-Allow-Methods','GET, POST, DELETE, OPTIONS');
     if(req.method==='OPTIONS'){res.writeHead(204).end();return}
     const route=req.url;
+    if(route==='/health'){assert.equal(req.headers.authorization,undefined);res.end(JSON.stringify({ok:true}));return}
     if(route==='/control'){
       const chunks=[];for await(const c of req)chunks.push(c);
       const body=JSON.parse(Buffer.concat(chunks));
-      assert.deepEqual(Object.keys(body).sort(),['action','deviceId','expires','nonce','signature']);
-      if(body.deviceId!==deviceId){res.writeHead(401).end('{}');return}assert(['start','stop','status'].includes(body.action));
+      assert.deepEqual(Object.keys(body).sort(),body.action==='login'?['action','deviceId','expires','nonce','origin','signature']:['action','deviceId','expires','nonce','signature']);
+      if(body.deviceId!==deviceId){res.writeHead(401).end('{}');return}assert(['start','stop','status','login'].includes(body.action));
       assert.equal(req.headers.authorization,undefined);assert(body.expires>Date.now()/1000&&body.expires<=Date.now()/1000+61);
       assert.match(body.nonce,/^[A-Za-z0-9_-]{32}$/);assert(!nonces.has(body.nonce));
-      const canonical=['freedf-control-v1',body.deviceId,body.action,body.expires,body.nonce].join('\n');
+      const canonical=['freedf-control-v1',body.deviceId,body.action,body.expires,body.nonce,...(body.action==='login'?[body.origin]:[])].join('\n');
       const valid=await webcrypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},publicKey,Buffer.from(body.signature,'base64url'),Buffer.from(canonical));
       if(!valid){res.writeHead(401).end('{}');return}
-      nonces.add(body.nonce);controlCount++;
+      nonces.add(body.nonce);
+      if(body.action==='login'){
+        if(body.origin!==endpoint){res.writeHead(401).end('{}');return}
+        const token=require('node:crypto').randomBytes(32).toString('base64url');sessions.add(token);
+        res.end(JSON.stringify({ok:true,role:'owner',deviceId,token,expires:253402300799}));return;
+      }
+      controlCount++;
       if(body.action!=='status')hosting=body.action==='start';
       res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,hosting,standby:true}));return;
     }
@@ -59,6 +67,7 @@ async function main(){
       if(req.method==='DELETE'){sessions.delete(issued);closedSessions++}else{bearerChecks++}
       res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,expires}));return;
     }
+    if(nextPhoneStatus){const status=nextPhoneStatus;nextPhoneStatus=0;res.writeHead(status,{'Content-Type':'application/json','Retry-After':'1'}).end(JSON.stringify({error:status===429?'busy':'ocr stopped'}));return}
     if(denyNextPage){denyNextPage=false;sessions.delete(issued);res.writeHead(401).end('{}');return}
     const chunks=[];
     for await(const chunk of req) chunks.push(chunk);
@@ -88,6 +97,19 @@ async function main(){
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin);
   }
+  async function verifyOwnerScan(){
+    const bitmap=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=480;c.height=640;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,480,640);g.fillStyle='black';g.font='36px Arial';g.fillText('Lantern',35,100);return c.toDataURL('image/png')});
+    const pdf=await PDFDocument.create(),image=await pdf.embedPng(bitmap);
+    pdf.addPage([480,640]).drawImage(image,{x:0,y:0,width:480,height:640});
+    const before=passwordExchanges;
+    await page.locator('#fileInput').setInputFiles({name:'owner-scan.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())});
+    await page.locator('.scan-reading-bar').getByRole('button',{name:/Send scanned pages to phone/}).click();
+    await page.waitForFunction(()=>!document.querySelector('#flow').hidden && document.querySelector('.flow-page')?.textContent.includes('Lantern'));
+    assert(!await page.locator('#ocrDialog').isVisible(),'Owner must read scans without a separate reader login');
+    assert.equal(passwordExchanges,before);
+    assert.equal(await page.locator('#ocrAccount').textContent(),'Signed in as Owner');
+    await page.click('#more');await page.click('#ocrOptions');await page.click('#ocrStop');
+  }
   try{
     await openBrowser();
     if(!live){
@@ -95,6 +117,7 @@ async function main(){
       const download=page.waitForEvent('download');
       await page.click('#ownerGenerate');
       const keyFile=await (await download).path();
+      const recoveryKey=JSON.parse(fs.readFileSync(keyFile,'utf8'));
       const publicJwk=JSON.parse(await page.locator('#ownerPublic').inputValue());
       assert.deepEqual(Object.keys(publicJwk).sort(),['crv','kty','x','y']);
       deviceId=createHash('sha256').update(JSON.stringify({crv:publicJwk.crv,kty:publicJwk.kty,x:publicJwk.x,y:publicJwk.y})).digest('hex').slice(0,32);
@@ -108,10 +131,28 @@ async function main(){
       await page.click('[data-owner-action=stop]');
       await page.waitForFunction(()=>document.querySelector('#ownerStatus').textContent.includes('is stopped'));
       assert.equal(controlCount,3);
+      const beforeRestart=await page.evaluate(async()=>{
+        const storage=await new Promise(resolve=>{const req=indexedDB.open('free-df-reader');req.onsuccess=()=>resolve(req.result)});
+        const req=storage.transaction('states').objectStore('states').get('ocr-owner-signing-key-v1');
+        const present=await new Promise(resolve=>req.onsuccess=()=>resolve(Boolean(req.result)));storage.close();return present;
+      });
+      assert(beforeRestart,'Owner key must be durably stored before leaving the page');
+      await browser.close();await openBrowser();
+      await page.click('#more');await page.click('#ownerOpen');
+      await page.waitForFunction(()=>!document.querySelector('[data-owner-action=status]').disabled);
+      const keyInfo=await page.evaluate(async()=>{
+        const storage=await new Promise(resolve=>{const req=indexedDB.open('free-df-reader');req.onsuccess=()=>resolve(req.result)});
+        const row=await new Promise(resolve=>{const req=storage.transaction('states').objectStore('states').get('ocr-owner-signing-key-v1');req.onsuccess=()=>resolve(req.result)});
+        storage.close();return {extractable:row.key.extractable,type:row.key.type,privateScalar:row.publicJwk.d};
+      });
+      assert.deepEqual(keyInfo,{extractable:false,type:'private',privateScalar:undefined});
+      await page.click('#ownerDialog button:text-is("Close")');await verifyOwnerScan();
+      await page.click('#more');await page.click('#ownerOpen');
+      sent.length=0;requests.length=0;bearerChecks=0;await page.evaluate(()=>localStorage.removeItem('df-scan-method'));
       await page.click('#ownerForget');
       assert(await page.locator('[data-owner-action=start]').isDisabled());
-      const boundJwk=JSON.parse(fs.readFileSync(keyFile,'utf8'));boundJwk.deviceUrl=target;
-      await page.fill('#ownerUrl','');
+      const boundJwk={...recoveryKey};boundJwk.deviceUrl=target;
+      await page.locator('#ownerConnection summary').click();await page.fill('#ownerUrl','');
       await page.locator('#ownerFile').setInputFiles({name:'owner.jwk',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(boundJwk))});
       await page.waitForFunction(()=>document.querySelector('#ownerStatus').textContent.includes('loaded'));
       await page.click('[data-owner-action=status]');
@@ -121,7 +162,7 @@ async function main(){
       await page.click('#ownerForget');
       await page.click('#ownerGenerate');await page.click('[data-owner-action=start]');
       await page.waitForFunction(()=>document.querySelector('#ownerStatus').textContent.includes('rejected'));
-      assert(!hosting);assert.equal(controlCount,4);
+      assert(!hosting);assert.equal(controlCount,4);await page.click('#ownerForget');
       await page.click('#ownerDialog button:text-is("Close")');
       configRequests=0;
     }
@@ -131,8 +172,9 @@ async function main(){
     const file={name:'ocr-fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())};
     const open=async()=>{await page.locator('#fileInput').setInputFiles(file);await page.waitForFunction(()=>document.querySelector('#totalPages').textContent.includes('6'));await page.waitForTimeout(450)};
     let firstSignIn=true,typed=0;
-    const enable=async()=>{
-      await page.click('#more');await page.click('#ocrOptions');
+    const enable=async(contextual=false)=>{
+      if(contextual){await page.locator('.scan-reading-bar').getByRole('button',{name:'Send scanned pages to phone',exact:true}).click();await page.locator('#ocrDialog').waitFor()}
+      else{await page.click('#more');await page.click('#ocrOptions')}
       assert.equal(await page.locator('#ocrPassword').getAttribute('type'),'password');
       await page.waitForFunction(target=>document.querySelector('#ocrDestination').textContent===target,target);
       const before=sent.length;await page.waitForTimeout(300);assert.equal(sent.length,before,'Displaying a destination must not upload a page');
@@ -151,12 +193,12 @@ async function main(){
     };
     const find=async()=>{await page.click('[data-tab=search]');await page.fill('input[type=search]','Lantern');await page.locator('input[type=search]').press('Enter');await page.waitForFunction(()=>document.querySelector('#searchResults .empty')?.textContent.includes('matches'))};
     await open();
-    assert.equal(sent.length,0);assert.equal(configRequests,0);
-    allowConfig=false;await page.click('#more');await page.click('#ocrOptions');
-    await page.waitForFunction(()=>document.querySelector('#ocrState').textContent.includes('unavailable'));
+    assert.equal(sent.length,0);assert.equal(passwordExchanges,0);assert.equal(bearerChecks,0);
+    allowConfig=false;await page.goto(origin);await page.evaluate(()=>localStorage.removeItem('free-df-reader.ocr-host.v1'));await open();await page.click('#more');await page.click('#ocrOptions');
+    await page.waitForFunction(()=>document.querySelector('#ocrState').textContent.includes('offline'));
     assert(await page.locator('#ocrEnable').isDisabled());assert.equal(sent.length,0);
-    allowConfig=true;await page.locator('#ocrDialog button').first().click();
-    await enable();
+    allowConfig=true;await page.locator('#ocrDialog button').first().click();await page.reload();await open();
+    await enable(true);
     await page.waitForFunction(()=>document.querySelector('#ocrState').textContent.includes('Page 2 ready'));
     assert.deepEqual(sent,['visible','prefetch']);
     assert(requests.every(r=>r.authenticated&&r.path==='/ocr'&&r.reader));
@@ -174,12 +216,15 @@ async function main(){
     await open();
     await find();
     assert.equal(sent.length,2,'No network needed for saved OCR after reopening');
-    await enable();
-    assert.equal(typed,1,'A new browser process must reuse the saved session in the same profile');
-    if(!live){assert.equal(passwordExchanges,1);assert.equal(bearerChecks,1)}
     await page.fill('#pageNumber','5');await page.locator('#pageNumber').press('Enter');
+    const quick=page.locator('.scan-reading-bar').getByRole('button',{name:'Send scanned pages to phone & read',exact:true});await quick.waitFor();
+    assert.equal(sent.length,2,'A saved preference cannot send pages from a newly opened PDF');
+    await quick.click();
+    assert(!(await page.locator('#ocrDialog').isVisible()),'Returning readers should not see a confirmation dialog');
+    assert.equal(typed,1,'A new browser process must reuse the saved session in the same profile');
     await page.waitForFunction(()=>document.querySelector('#ocrState').textContent.includes('Page 6 ready'));
     assert.deepEqual(sent,['visible','prefetch','visible','prefetch']);
+    if(!live){assert.equal(passwordExchanges,1);assert.equal(bearerChecks,1)}
     if(!live){
       const blocks=await page.locator('.flow-page[data-page="1"] p').allTextContents();
       assert(blocks.includes('Lantern')&&blocks.includes('Second'),'Model block boundaries must survive reflow');
@@ -197,8 +242,12 @@ async function main(){
       noisy.addPage([720,720]).drawImage(raster,{x:0,y:0,width:720,height:720});
       await page.locator('#fileInput').setInputFiles({name:'noisy-scan.pdf',mimeType:'application/pdf',buffer:Buffer.from(await noisy.save())});
       await page.waitForFunction(()=>document.querySelector('#docTitle').textContent==='noisy-scan.pdf');
-      denyNextPage=true;
+      nextPhoneStatus=503;await enable();
+      await page.waitForFunction(()=>document.querySelector('#ocrState').textContent.includes('Phone reading is off'));
+      assert(await page.locator('#ocrStop').isHidden());
+      nextPhoneStatus=429;denyNextPage=true;
       await enable();
+      await page.waitForFunction(()=>document.querySelector('#ocrState').textContent.includes('phone is busy'));
       await page.waitForFunction(()=>document.querySelector('#ocrState').textContent.includes('Reader access was rejected'));
       assert(await page.locator('#ocrStop').isHidden());
       await enable();
@@ -221,8 +270,8 @@ async function main(){
       assert(await page.locator('#ocrLogin').isVisible(),'Different service cannot reuse reader credentials');
       assert.equal(await page.locator('#ocrPassword').inputValue(),'');
       await page.click('#ocrDialog button:text-is("Close")');
-      const handoff='https://direct-test.example',handOffCalls=[];
-      await page.route(handoff+'/**',route=>{handOffCalls.push(route.request().method());return route.fulfill({status:503,body:'{}'})});
+      const handoff='https://direct-test.example',handOffCalls=[];let handoffOnline=true;
+      await page.route(handoff+'/**',route=>{if(new URL(route.request().url()).pathname!=='/health'||route.request().headers().authorization)handOffCalls.push(route.request().method());return route.fulfill({status:handoffOnline?200:503,contentType:'application/json',body:JSON.stringify({ok:handoffOnline})})});
       const configBeforeHandoff=configRequests;
       await page.goto(origin+'/#host='+encodeURIComponent(handoff));
       await page.waitForTimeout(300);
@@ -248,7 +297,7 @@ async function main(){
       });
       assert.equal(saved.length,1);assert.equal(saved[0].origin,target);assert(sessions.has(saved[0].token));
       assert(!JSON.stringify(saved).includes(password)&&!JSON.stringify(saved).includes(expected),'IndexedDB may persist a session but never the reader password or Basic credential');
-      const beforeExpiry=sent.length;
+      handoffOnline=false;const beforeExpiry=sent.length;
       await page.locator('#ocrDialog button:text-is("Close")').click();
       configOverride='';
       await page.goto(origin);
@@ -260,13 +309,14 @@ async function main(){
       },saved[0]);
       await page.click('#more');await page.click('#ocrOptions');
       await page.waitForFunction(target=>document.querySelector('#ocrDestination').textContent===target,target);
-      assert(await page.locator('#ocrLogin').isVisible(),'An expired token must require a fresh password');
-      assert.equal(sent.length,beforeExpiry,'An expired session must never send a scanned page');
+      assert(await page.locator('#ocrLogin').isHidden(),'Legacy expiry must retain the session until the phone verifies it');
+      assert.equal(sent.length,beforeExpiry,'Merely opening settings must not send a page');
+      await page.click('#ocrEnable');await page.waitForFunction(()=>!document.querySelector('#ocrDialog').open);
     }
     await page.close();const last=sent.length;await pause(500);assert.equal(last,sent.length);
     assert.deepEqual(errors,[]);
     console.log(live?'Tested the real OCR service with a named test reader.':'Tested mock endpoint.');
-    console.log('PASS: fragment selects owner and reader destination with zero automatic requests, invalid host links rejected, signed owner start/stop/status, key import and forget, rejection of the wrong owner key, displayed destination, per-PDF opt-in, offline notice, browser shutdown/reopen with remembered Bearer sign-in, expiration, explicit revocation and sign-out, invalid and revoked credentials, origin isolation, CORS request headers and bytes, current page then next, bounded requests, cache after reload, partial search and hit geometry, Comfort text, priority after jump, close.');
+    console.log('PASS: fragment selects owner and reader destination with only anonymous health checks, invalid host links rejected, signed owner start/stop/status, key import and forget, rejection of the wrong owner key, displayed destination, per-PDF opt-in, offline notice, browser shutdown/reopen with remembered Bearer sign-in, legacy expiry renewed, stopped phone, busy phone retry, explicit revocation and sign-out, invalid and revoked credentials, origin isolation, CORS request headers and bytes, current page then next, bounded requests, cache after reload, partial search and hit geometry, Comfort text, priority after jump, close.');
   }catch(e){if(page&&!page.isClosed())console.error('Last status:',await page.locator('#ocrState').textContent(),'page',await page.locator('#pageNumber').inputValue());throw e}finally{
     await browser?.close();app.close();host.close();
     const actual=fs.realpathSync(profile);

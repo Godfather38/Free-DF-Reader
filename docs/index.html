@@ -31,7 +31,7 @@ body{--paper:#fff;--paper-ink:#29352e;--read-font:Georgia,serif;--read-size:21px
 <dialog id="shapeDialog"><div class="eyebrow">A little more precision</div><h2>Make your mark.</h2><div class="shapegrid"><button data-shape="line">╱ Straight line</button><button data-shape="arrow">↗ Arrow</button><button data-shape="rectangle">▭ Rectangle</button><button data-shape="ellipse">◯ Ellipse</button></div><p style="margin-top:20px">Drag on the PDF. Hold Shift for a square, circle, or a line snapped to 45°.</p><div class="buttons"><button onclick="this.closest('dialog').close()">Cancel</button></div></dialog>
 <dialog id="styleDialog"><form method="dialog"><div class="eyebrow" id="styleContext">Your personal palette</div><h2 id="styleTitle">Style your marks.</h2><label class="field">Color<input id="styleColor" type="color" value="#eebd49"></label><label class="field">Opacity<span><input id="styleOpacity" type="range" min="5" max="100" value="90"><output id="opacityValue">90%</output></span></label><label class="field" id="widthField">Stroke width<span><input id="styleWidth" type="range" min="0.5" max="16" step="0.5" value="2"><output id="widthValue">2 pt</output></span></label><label class="field" id="fillField">Fill closed shape<input id="styleFill" type="checkbox"></label><div class="style-sample"><svg viewBox="0 0 300 56"><path id="stylePreview" d="M 20 38 Q 80 0 135 30 T 280 20" fill="none" stroke="#eebd49" stroke-width="2"/></svg></div><p id="styleHint" style="margin-top:16px">Applies to new marks made with the current tool.</p><div class="buttons"><button value="cancel">Cancel</button><button value="save" class="primary">Save style</button></div></form></dialog>
 <dialog id="readingDialog"><div class="eyebrow">Settle into the story</div><h2>A view that feels right.</h2><label class="field">Reading view<select id="readingMode"><option value="pdf">Original PDF</option><option value="text">Comfort text</option></select></label><label class="field">Paper tone<select id="paperTone"><option value="paper">Paper</option><option value="sepia">Warm sepia</option><option value="night">Night</option></select></label><label class="field">Text size<span><input id="readSize" type="range" min="16" max="32" value="21"><output id="readSizeValue">21 px</output></span></label><label class="field">Typeface<select id="readFont"><option value="serif">Book serif</option><option value="sans">Clean sans</option></select></label><label class="field">Line spacing<select id="readLeading"><option value="1.5">Compact</option><option value="1.8">Relaxed</option><option value="2.1">Airy</option></select></label><label class="field">Text width<select id="readWidth"><option value="520">Narrow</option><option value="660">Balanced</option><option value="820">Wide</option></select></label><label class="field">Distraction-free reading<input type="checkbox" id="readFocus"></label><p>Comfort text wraps to your screen. Font settings apply to that view. Illustrations fit between paragraphs. Extraction follows the PDF’s text order; complex columns and tables still need checking. Original PDF stays available for comparison and annotation.</p><div class="buttons"><button id="fullscreen" class="secondary">Fullscreen</button><button id="applyReading" class="primary">Apply & read</button></div></dialog>
-<dialog id="ownerDialog"><h2>OCR host controls</h2><p>Start or stop recognition on a phone that has remote standby enabled. Keep your private key file. Your phone needs only the public key.</p><div class="buttons"><button id="ownerGenerate">Create owner key</button><button id="ownerLoad">Load owner key</button><button id="ownerForget" hidden>Forget key</button></div><input type="file" id="ownerFile" accept=".jwk,.json,application/json" hidden><div id="ownerPublicArea" hidden><label for="ownerPublic">Public key for the phone</label><textarea id="ownerPublic" readonly rows="2"></textarea><button id="ownerCopy">Copy public key</button></div><label class="field">Phone tunnel URL<input type="url" id="ownerUrl" placeholder="https://your-phone-host"></label><p role="status" id="ownerStatus">Create or load your owner key to use remote controls.</p><div class="buttons"><button data-owner-action="start" disabled>Start OCR</button><button data-owner-action="stop" disabled>Stop OCR</button><button data-owner-action="status" disabled>Check status</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
+<dialog id="ownerDialog"><h2>OCR host controls</h2><p>Start or stop recognition on a phone that has remote standby enabled. Keep your private key file. Your phone needs only the public key.</p><div class="buttons"><button id="ownerGenerate">Create owner key</button><button id="ownerLoad">Load owner key</button><button id="ownerForget" hidden>Forget key</button></div><input type="file" id="ownerFile" accept=".jwk,.json,application/json" hidden><div id="ownerPublicArea" hidden><label for="ownerPublic">Public key for the phone</label><textarea id="ownerPublic" readonly rows="2"></textarea><button id="ownerCopy">Copy public key</button></div><details id="ownerConnection"><summary>Connection details</summary><label class="field">Phone address<input type="url" id="ownerUrl" placeholder="https://…" autocomplete="off" spellcheck="false"></label></details><p role="status" id="ownerStatus">Create or load your owner key to use remote controls.</p><div class="buttons"><button data-owner-action="start" disabled>Start OCR</button><button data-owner-action="stop" disabled>Stop OCR</button><button data-owner-action="status" disabled>Check status</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <dialog id="ocrDialog"><h2>Online scan recognition</h2><p>To make scanned pages searchable, this reader can send an image of the current page and the next page to the service shown below. The service receives page contents. Text results stay on this device.</p><p>Destination: <strong id="ocrDestination"></strong></p><div id="ocrLogin" hidden><label class="field">Reader name<input id="ocrName" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></label><label class="field">Reader password<input id="ocrPassword" type="password" autocomplete="off" maxlength="500"></label><p>Use the name and password issued by the service owner. This browser remembers your sign-in for this service. Sign out to remove it on this device.</p></div><p id="ocrAccount" hidden></p><p id="ocrState" role="status">Page sharing is off.</p><div class="buttons"><button type="button" onclick="this.closest('dialog').close()">Close</button><button id="ocrSignout" type="button" hidden>Sign out</button><button id="ocrStop" type="button" hidden>Turn off</button><button id="ocrEnable" class="primary" type="button" disabled>Enable for this PDF</button></div></dialog>
 <script type="module">
 /* Free DF Reader. App code MIT. Bundled PDF.js Apache-2.0; pdf-lib MIT. */
@@ -47,7 +47,7 @@ pdfjs=await import('./vendor/pdf.min.mjs');PDFLib=await import('./vendor/pdf-lib
 pdfjs.GlobalWorkerOptions.workerSrc=workerURL;
 try{db=await new Promise((resolve,reject)=>{let r=indexedDB.open('free-df-reader',1);r.onupgradeneeded=()=>{r.result.createObjectStore('docs',{keyPath:'id'});r.result.createObjectStore('states',{keyPath:'id'})};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}catch{toast('Browser library storage is unavailable. You can still read and export marks.');}
 try{let prefs=JSON.parse(localStorage.getItem('df-reading-prefs')||'null');if(prefs)Object.assign(S.prefs,prefs);S.styles=JSON.parse(localStorage.getItem('df-toolstyles')||'{}');S.prefs.mode='pdf';applyAppearance();document.body.classList.toggle('dark',localStorage.getItem('df-theme')==='dark')}catch{}
-await sidebar();status('Ready when you are.');
+await restoreOwnerLogin();await sidebar();status('Ready when you are.');
 }catch(e){bootError=e;status('Could not load PDF engine.');toast('PDF engine could not start. Use the offline folder with START-READER.cmd. '+e.message)}}
 // A reader must authorize the displayed destination for each open PDF.
 const ocr = {host:null, account:null, signing:null, candidate:null, discovery:null, busy:null, timer:0, readerId:uid(), retryAt:0};
@@ -64,15 +64,18 @@ async function forgetReader(account){
   if(!account)return;
   if(ocr.account?.token===account.token)ocr.account=null;
   sessionUpdates?.postMessage({origin:account.origin,tag:account.tag});
+  if(account.role==='owner'){if(typeof forgetOwnerSession==='function')await forgetOwnerSession(account.origin);return}
   await transaction('states','readwrite',store=>{
     const request=store.get(sessionKey(account.origin));
     request.onsuccess=()=>{if(request.result?.token===account.token)store.delete(sessionKey(account.origin))};
   });
 }
-async function returningReader(origin){
+async function returningReader(origin,signal){
+  const owner=typeof getOwnerSession==="function"?await getOwnerSession(origin,signal):null;
+  if(owner)return {origin,role:"owner",name:"Owner",token:owner.token,expires:owner.expires,tag:"owner"};
   const record=(db?await get('states',sessionKey(origin)).catch(()=>null):null) || (ocr.account?.origin===origin?ocr.account:null);
   if(record?.origin!==origin || typeof record.token!=='string')return null;
-  if(record.expires<=Date.now()/1000){await forgetReader(record);return null}
+  // Validate on use: older clients saved an expiry that newer hosts can renew.
   return record;
 }
 function ocrLabel(message) {
@@ -181,10 +184,14 @@ async function runOcr() {
       timeout=setTimeout(()=>{timedOut=true;controller.abort()},45000);
       const response=await fetch(host.url,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',headers:{'Content-Type':image.blob.type,Authorization:host.authorization,'X-Reader-Id':ocr.readerId,'X-Priority':number===anchor?'visible':'prefetch'},body:image.blob,signal:controller.signal});
       if(response.status===401 || response.status===403){if(host===ocr.host)await forgetReader(host.account);throw Error('Reader access was rejected. Sign in again or ask the service owner for access.')}
-      if(response.status===429 || response.status===503) {
+      if(response.status===503){
+        const detail=await response.json().catch(()=>({}));
+        throw Error(detail.error==='ocr stopped'?'Phone reading is off. Start it in phone controls or read on this device.':'The phone is unavailable. Try again or read on this device.');
+      }
+      if(response.status===429) {
         const seconds=Number(response.headers.get('Retry-After'));
         ocr.retryAt=Date.now()+(seconds>0?clamp(seconds,1,120):5)*1000;
-        ocrLabel('Host is busy. Waiting for another turn.');
+        ocrLabel('The phone is busy. Your page will retry shortly.');scanReading.phoneMessage('The phone is busy. Your page will retry shortly.');
         break;
       }
       if(!response.ok) throw Error('Online scan recognition is unavailable ('+response.status+').');
@@ -207,7 +214,7 @@ async function runOcr() {
   } catch(error) {
     if(host===ocr.host && (!controller.signal.aborted || timedOut)) {
       const message=timedOut?'Online scan recognition timed out.':error instanceof TypeError?'The OCR service could not be reached. Check your connection.':error.message;
-      stopOcr(message+' Open Scan recognition to reconnect.');
+      stopOcr(message);scanReading.phoneMessage(message);
       toast(message+' Page sharing paused.');
     }
   } finally {
@@ -255,15 +262,85 @@ function linkedOcrEndpoint(hash=location.hash) {
   if(values.length!==1 || [...params.keys()].some(k=>k!=='host') || !/^https:\/\/[^/?#@\\\s]+\/?$/i.test(values[0]))throw Error('This reader link must contain one HTTPS tunnel origin.');
   return parseOcrEndpoint(values[0]);
 }
-async function discoverOcrEndpoint(signal) {
-  const link=linkedOcrEndpoint();
-  if(link)return link;
-  const path=location.protocol==='file:'?'https://godfather38.github.io/Free-DF-Reader/ocr-host.json':new URL('ocr-host.json',location.href);
-  const response=await fetch(path,{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal});
-  if(!response.ok)throw Error('Could not load the OCR service address.');
-  const config=await response.json();
-  return parseOcrEndpoint(config.endpoint);
+// Discovery sends only anonymous health checks. Credentials remain keyed to one exact origin.
+function createOcrHostDiscovery({request, parse, linked, manifest, storage, timeout=2000}) {
+  const storageKey='free-df-reader.ocr-host.v1';
+  const recent=new Map();
+  function remembered() {
+    try {
+      const item=JSON.parse(storage().getItem(storageKey));
+      if(item?.source!=='handoff' && item?.source!=='configured')return null;
+      return {...parse(item.origin),source:item.source};
+    } catch {return null;}
+  }
+  function remember(base,source) {
+    try {storage().setItem(storageKey,JSON.stringify({origin:parse(base).base,source}));} catch {}
+  }
+  async function json(url,parentSignal) {
+    if(parentSignal?.aborted)throw parentSignal.reason;
+    const limit=new AbortController();
+    const abort=()=>limit.abort();
+    parentSignal?.addEventListener('abort',abort,{once:true});
+    const timer=setTimeout(abort,timeout);
+    try {
+      const response=await request(url,{signal:limit.signal,method:'GET',credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer'});
+      if(!response.ok)throw Error('Host lookup failed.');
+      return await response.json();
+    } finally {clearTimeout(timer);parentSignal?.removeEventListener('abort',abort);}
+  }
+  async function check(candidate,signal) {
+    const {base}=parse(candidate.base);
+    if(signal?.aborted)throw signal.reason;
+    if((recent.get(base)||0)>Date.now())return {base};
+    const health=await json(base+'/health',signal);
+    if(health?.ok!==true)throw Error('The phone did not answer its health check.');
+    if(recent.size>=8)recent.clear();
+    recent.set(base,Date.now()+15000);
+    return {base};
+  }
+  async function resolve(signal) {
+    const explicit=linked();
+    if(explicit){
+      // A supplied link names a particular host. A dead link must not silently switch to another.
+      const result=await check(explicit,signal);
+      remember(result.base,'handoff');
+      return result;
+    }
+    const saved=remembered();
+    const tried=new Set();
+    async function attempt(candidate) {
+      if(!candidate || tried.has(candidate.base))return null;
+      tried.add(candidate.base);
+      try{return await check(candidate,signal);}catch(error){if(signal?.aborted)throw error;return null;}
+    }
+    if(saved?.source==='handoff'){
+      const personal=await attempt(saved);
+      if(personal)return personal;
+    }
+    let configured=null;
+    try {configured=parse((await json(manifest(),signal)).endpoint);}
+    catch(error){if(signal?.aborted)throw error;}
+    const published=await attempt(configured);
+    if(published){
+      // Retain a personal handoff even when temporarily using the public default.
+      if(saved?.source!=='handoff')remember(published.base,'configured');
+      return published;
+    }
+    const last=await attempt(saved);
+    if(last)return last;
+    throw Error('The phone is offline. Use on-device scan recognition or open a fresh link from the phone.');
+  }
+  return {resolve,remember,invalidate(base){if(base)recent.delete(base);else recent.clear();}};
 }
+if(typeof module!=='undefined' && module.exports)module.exports=createOcrHostDiscovery;
+
+
+const phoneDiscovery=createOcrHostDiscovery({
+  request:(url,options)=>fetch(url,options), storage:()=>localStorage, parse:parseOcrEndpoint, linked:linkedOcrEndpoint,
+  manifest:()=>location.protocol==='file:'?'https://godfather38.github.io/Free-DF-Reader/ocr-host.json':
+    new URL(location.pathname.endsWith('/scan/offline.html')?'../ocr-host.json':'ocr-host.json',location.href)
+});
+const discoverOcrEndpoint=signal=>phoneDiscovery.resolve(signal);
 const owner={key:null,publicJwk:null,deviceId:null,busy:false};
 function ownerMessage(message){$('#ownerStatus').textContent=message}
 function refreshOwner(){
@@ -287,15 +364,21 @@ async function useOwnerKey(jwk){
   const signingJwk={...ownerPublic(jwk),d:jwk.d,key_ops:['sign'],ext:true};
   owner.key=await crypto.subtle.importKey('jwk',signingJwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
   owner.publicJwk=ownerPublic(jwk);owner.deviceId=id;
+  owner.saved=false;
+  if(db)try{
+    await put('states',{id:ownerRecord,key:owner.key,publicJwk:owner.publicJwk,deviceId:id});
+    owner.saved=true;
+  }catch{}
   if(bound && !new URLSearchParams(location.hash.slice(1)).has('host'))$('#ownerUrl').value=bound.base;
 }
 $('#ownerOpen').onclick=async()=>{
   $('#menuDialog').close();$('#ownerDialog').showModal();refreshOwner();
-  if(!$('#ownerUrl').value) {
+  {
+    $('#ownerUrl').value='';
     try{
       const result=await discoverOcrEndpoint(AbortSignal.timeout(7000));
       if(!$('#ownerUrl').value)$('#ownerUrl').value=result.base;
-    }catch{ownerMessage('Enter the HTTPS tunnel origin shown on your phone, or open a fresh reader link.')}
+    }catch{ownerMessage('The phone is unavailable. If its address changed, use Open reader on the phone to update this browser. On-device reading is still available.')}
   }
 };
 window.addEventListener('hashchange',event=>{
@@ -318,7 +401,7 @@ $('#ownerGenerate').onclick=async()=>{
     const jwk=await crypto.subtle.exportKey('jwk',pair.privateKey);
     await useOwnerKey(jwk);
     download(JSON.stringify({...jwk,deviceId:owner.deviceId},null,2),'application/json','free-df-owner-private.jwk');
-    ownerMessage('Save the private key in a safe place. Copy only the public key below to the OCR host on your phone.');
+    ownerMessage('Save the private key for recovery. Copy the public key below to your phone. '+(owner.saved?'This browser remembers your login.':'Browser storage is unavailable. Load the saved key next time.'));
   }catch{ownerMessage('Could not create an owner key. Open the reader over HTTPS or localhost and try again.')}
   finally{owner.busy=false;refreshOwner()}
 };
@@ -330,7 +413,7 @@ $('#ownerFile').onchange=async()=>{
   try{
     if(file.size>16384)throw Error();
     await useOwnerKey(JSON.parse(await file.text()));
-    ownerMessage('Owner key loaded for this tab.');
+    ownerMessage(owner.saved?'Owner key loaded. You’re signed in on this browser.':'Owner key loaded for this tab. Browser storage is unavailable.');
   }catch{ownerMessage('Could not load this file. Choose your saved private P-256 JWK.')}
   finally{$('#ownerFile').value='';owner.busy=false;refreshOwner()}
 };
@@ -338,10 +421,64 @@ $('#ownerCopy').onclick=async()=>{
   try{await navigator.clipboard.writeText($('#ownerPublic').value);ownerMessage('Public key copied. Paste it into the host on your phone.')}
   catch{$('#ownerPublic').focus();$('#ownerPublic').select();ownerMessage('Select Copy to copy the public key.')}
 };
-$('#ownerForget').onclick=()=>{
+const ownerRecord='ocr-owner-signing-key-v1';
+const ownerSessions=new Map();
+const ownerSessionPrefix='ocr-owner-session-v1:';
+async function restoreOwnerLogin(){
+  if(!db)return;
+  const record=await get('states',ownerRecord).catch(()=>null);
+  if(!record || record.key?.type!=='private' || record.key.extractable || record.key.algorithm?.name!=='ECDSA')return;
+  Object.assign(owner,{key:record.key,publicJwk:record.publicJwk,deviceId:record.deviceId,saved:true});
+  refreshOwner();ownerMessage('Signed in as owner on this browser.');
+}
+function clearOwnerLogin(){
+  ownerSessions.clear();
+  if(ocr.account?.role==='owner'){ocr.account=null;stopOcr('Owner signed out. Page sharing is off.')}
+  Object.assign(owner,{key:null,publicJwk:null,deviceId:null,saved:false});
+  refreshOwner();ownerMessage('Owner signed out of this browser.');
+}
+async function forgetOwnerLogin(){
+  if(db)await transaction('states','readwrite',store=>{
+    store.delete(ownerRecord);
+    return store.delete(IDBKeyRange.bound(ownerSessionPrefix,ownerSessionPrefix+'\uffff'));
+  });
+  const sessions=[...ownerSessions.values()];
+  clearOwnerLogin();
+  sessionUpdates?.postMessage({ownerForgotten:true});
+  await Promise.allSettled(sessions.map(account=>fetch(account.origin+'/session',{method:'DELETE',headers:{Authorization:'Bearer '+account.token},credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(2500)})));
+}
+sessionUpdates?.addEventListener('message',event=>{if(event.data?.ownerForgotten)clearOwnerLogin()});
+$('#ownerForget').onclick=async()=>{
   if(owner.busy)return;
-  owner.key=null;owner.publicJwk=null;owner.deviceId=null;refreshOwner();ownerMessage('Owner key cleared from this tab.');
+  try{await forgetOwnerLogin()}catch{ownerMessage('Could not remove the saved login. Please try again.')}
 };
+async function forgetOwnerSession(origin){ownerSessions.delete(origin);if(db)await transaction('states','readwrite',store=>store.delete(ownerSessionPrefix+origin))}
+async function getOwnerSession(base,signal){
+  await ready;
+  const key=owner.key;
+  if(!key)return null;
+  const origin=parseOcrEndpoint(base).base;
+  const saved=ownerSessions.get(origin) || (db && await get('states',ownerSessionPrefix+origin).catch(()=>null));
+  if(owner.key!==key)throw Error('Owner signed out.');
+  if(saved?.origin===origin && saved.deviceId===owner.deviceId && saved.expires>Date.now()/1000){
+    ownerSessions.set(origin,saved);return saved;
+  }
+  const deviceId=owner.deviceId,action='login',expires=Math.floor(Date.now()/1000)+60;
+  const nonce=ownerBase64(crypto.getRandomValues(new Uint8Array(24)));
+  const message=['freedf-control-v1',deviceId,action,expires,nonce,origin].join('\n');
+  const signature=ownerBase64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,new TextEncoder().encode(message)));
+  const response=await fetch(origin+'/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({deviceId,action,expires,nonce,origin,signature}),credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:signal||AbortSignal.timeout(8000)});
+  if(!response.ok)throw Error('The phone could not verify your owner login.');
+  const reply=await response.json();
+  if(owner.key!==key || reply.ok!==true || reply.role!=='owner' || reply.deviceId!==deviceId || typeof reply.token!=='string' || !/^[\w-]{43}$/.test(reply.token) || !Number.isSafeInteger(reply.expires) || reply.expires<=Date.now()/1000)throw Error('The phone did not confirm your owner login.');
+  const account={id:ownerSessionPrefix+origin,deviceId,origin,name:'Owner',role:'owner',token:reply.token,expires:reply.expires,tag:uid()};
+  if(db)await transaction('states','readwrite',store=>{
+    const existing=store.get(ownerRecord);
+    existing.onsuccess=()=>{if(existing.result?.deviceId===deviceId)store.put(account)};
+  }).catch(()=>{});
+  if(owner.key!==key)throw Error('Owner signed out.');
+  ownerSessions.set(origin,account);return account;
+}
 function ownerBase64(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 for(const button of $$('[data-owner-action]'))button.onclick=async()=>{
   if(owner.busy || !owner.key)return;
@@ -361,11 +498,12 @@ for(const button of $$('[data-owner-action]'))button.onclick=async()=>{
     if(!response.ok)throw Error('The phone tunnel returned an error ('+response.status+').');
     const reply=await response.json();
     if(reply.ok!==true || typeof reply.hosting!=='boolean')throw Error('The phone did not confirm its hosting state.');
+
     ownerMessage(reply.hosting?'The phone reports that OCR is running.':'The phone reports that OCR is stopped.');
   }catch(error){ownerMessage(error.name==='TimeoutError'||error instanceof TypeError?'No reply from the phone. Request status to check its state.':error.message)}
   finally{owner.busy=false;refreshOwner()}
 };
-window.addEventListener('pagehide',()=>{owner.key=null;owner.publicJwk=null;owner.deviceId=null;$('#ownerFile').value='';refreshOwner()});
+window.addEventListener('pagehide',()=>{$('#ownerFile').value=''});
 
 $('#ocrOptions').onclick=async()=>{
   $('#menuDialog').close();
@@ -392,7 +530,7 @@ $('#ocrOptions').onclick=async()=>{
   }catch{
     if(controller===ocr.discovery){
       $('#ocrDestination').textContent='Unavailable';
-      ocrLabel('Online scan recognition is unavailable. Check your connection and reopen this menu. Saved text is still available.');
+      ocrLabel('The phone is offline. Use on-device scan recognition, or open a fresh reader link from the phone.');
     }
   }finally{clearTimeout(timer)}
 };
@@ -406,7 +544,7 @@ $('#ocrSignout').onclick=async()=>{
   stopOcr('Signing out…');$('#ocrName').value='';
   $('#ocrDialog').close();
   if(!account)return;
-  const removal=forgetReader(account).then(()=>true,()=>false);
+  const removal=(account.role==='owner'?forgetOwnerLogin():forgetReader(account)).then(()=>true,()=>false);
   let remote=false;
   try{
     const response=await fetch(account.origin+'/session',{method:'DELETE',headers:{Authorization:'Bearer '+account.token},credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(7000)});
@@ -415,9 +553,10 @@ $('#ocrSignout').onclick=async()=>{
   const local=await removal;
   toast(local?(remote?'Signed out.':'Signed out on this device. The host could not confirm revocation.'):'Clear this site’s storage to finish removing the saved session.');
 };
-$('#ocrEnable').onclick=async()=>{
+async function enablePhone(){
+  const showAccess=()=>{if(!$('#ocrDialog').open)$('#ocrDialog').showModal()};
   const selected=ocr.candidate;
-  if(!selected || selected.docId!==S.id || !$('#ocrDialog').open || ocr.signing)return;
+  if(!selected || selected.docId!==S.id || (!selected.inline&&!$('#ocrDialog').open) || ocr.signing)return;
   const controller=new AbortController();
   ocr.signing=controller;
   const timeout=setTimeout(()=>controller.abort(),12000);
@@ -436,34 +575,53 @@ $('#ocrEnable').onclick=async()=>{
     $('#ocrPassword').value='';
     ocrLabel('Checking reader access…');
     const response=await fetch(selected.origin+'/session',{method:'GET',headers:{Authorization:authorization},credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:controller.signal});
-    if(selected!==ocr.candidate || selected.docId!==S.id || !$('#ocrDialog').open)return;
+    if(selected!==ocr.candidate || selected.docId!==S.id || (!selected.inline&&!$('#ocrDialog').open))return;
     if(response.status===401 || response.status===403){
-      await forgetReader(previous);ocrLabel(previous?'Your session expired or was revoked. Sign in again.':'Reader name or password was rejected. Ask the owner if your access has changed.');return;
+      await forgetReader(previous);selected.inline=false;showAccess();ocrLabel(previous?'Your session expired or was revoked. Sign in again.':'Reader name or password was rejected. Ask the owner if your access has changed.');return;
     }
-    if(response.status===429){ocrLabel('Too many sign-in attempts. Wait before trying again.');return}
+    if(response.status===429){ocrLabel('Too many sign-in attempts. Wait before trying again.');scanReading.phoneMessage('Phone sign-in is busy. Try again shortly.');return}
     if(!response.ok)throw Error();
     const result=await response.json(),token=previous?.token||result.token;
     if(result.ok!==true || typeof token!=='string' || !/^[A-Za-z0-9._~-]{24,512}$/.test(token) || !Number.isSafeInteger(result.expires) || result.expires<=Date.now()/1000)throw Error();
-    if(controller.signal.aborted || selected!==ocr.candidate || selected.docId!==S.id || !$('#ocrDialog').open)return;
-    const account={id:sessionKey(selected.origin),origin:selected.origin,name,token,expires:result.expires,tag:previous?.tag||uid()};
+    if(controller.signal.aborted || selected!==ocr.candidate || selected.docId!==S.id || (!selected.inline&&!$('#ocrDialog').open))return;
+    const account={id:sessionKey(selected.origin),origin:selected.origin,role:result.role||previous?.role||"reader",name,token,expires:result.expires,tag:previous?.tag||uid()};
     ocr.account=account;
     try{
       if(!db)throw Error();
-      await put('states',account);
+      if(account.role!=='owner')await put('states',account);
     }catch{toast('Signed in for this tab. Browser storage could not remember your session.')}
-    if(controller.signal.aborted || selected!==ocr.candidate || selected.docId!==S.id || !$('#ocrDialog').open)return;
+    if(controller.signal.aborted || selected!==ocr.candidate || selected.docId!==S.id || (!selected.inline&&!$('#ocrDialog').open))return;
+    scanReading.rememberPhone(selected.origin);
     ocr.host={base:selected.origin,url:selected.origin+'/ocr',authorization:'Bearer '+token,account};
     $('#docSubtitle').textContent=S.pdf.numPages+' pages · Online scan recognition on';
     ocrLabel('Enabled for this PDF.');
-    $('#ocrDialog').close();
+    if($('#ocrDialog').open)$('#ocrDialog').close();
     scheduleOcr();
   }catch{
-    if(selected===ocr.candidate)ocrLabel('Could not verify reader access. Check your connection and try again.');
+    if(selected===ocr.candidate){ocrLabel('Could not verify reader access. Check your connection and try again.');scanReading.phoneMessage('Could not reach your phone. Try again or read on this device.')}
   }finally{
     clearTimeout(timeout);
     if(ocr.signing===controller){ocr.signing=null;ocrLabel($('#ocrState').textContent)}
   }
-};
+}
+$('#ocrEnable').onclick=enablePhone;
+async function enablePhoneForScan(origin,docId){
+  if(docId!==S.id || !S.pdf || ocr.signing)return;
+  const selected={origin,docId,inline:true};
+  ocr.candidate=selected;
+  const account=await returningReader(origin);
+  if(selected!==ocr.candidate || docId!==S.id)return;
+  ocr.account=account;
+  $('#ocrDestination').textContent=origin;
+  if(!account){
+    selected.inline=false;
+    if(!$('#ocrDialog').open)$('#ocrDialog').showModal();
+    ocrLabel('Sign in to send scanned pages from this PDF to the phone shown above.');
+    $('#ocrName').focus();return;
+  }
+  ocrLabel('Connecting to your phone…');
+  await enablePhone();
+}
 $('#ocrPassword').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();$('#ocrEnable').click()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(ocr.timer);ocr.busy?.controller.abort()}else scheduleOcr()});
 window.addEventListener('pagehide',()=>{ocr.account=null;$('#ocrName').value='';stopOcr()});
@@ -821,9 +979,9 @@ const PAPERWORK = (() => {
     widgets.clear();values.clear();sensitive.clear();signed=false;xfa=false;scripted=false;fields={};
     signatures=(draft?.signatures||[]).filter(s=>Number.isInteger(s.page)&&s.page>0&&s.page<=pdf.numPages&&Array.isArray(s.rect)&&s.rect.length===4&&s.rect.every(Number.isFinite)&&(typeof s.text==='string'||Array.isArray(s.lines)));
     ready=(async()=>{
-      const [all,meta]=await Promise.all([pdf.getFieldObjects(),pdf.getMetadata().catch(()=>null)]);
+      const [all,meta]=await Promise.all([pdf.getFieldObjects().catch(()=>null),pdf.getMetadata().catch(()=>null)]);
       if(currentPdf!==pdf)return;
-      fields=all||{};scripted=Object.values(fields).some(group=>group.some(ref=>ref.type==='button'||(ref.actions&&Object.keys(ref.actions).length)));xfa=!!(pdf.isPureXfa||meta?.info?.IsXFAPresent);
+      fields=all||{};scripted=Object.values(fields).some(group=>group.some(ref=>ref.actions&&Object.keys(ref.actions).length));xfa=!!(pdf.isPureXfa||meta?.info?.IsXFAPresent);
       const ids=new Set();
       for(const group of Object.values(fields))for(const ref of group){if(ref.editable&&!ref.hidden)ids.add(ref.id);if(ref.password)sensitive.add(ref.id);}
       if(Object.keys(fields).length||meta?.info?.IsSignaturesPresent||signatureHint(S.bytes)){
@@ -834,8 +992,8 @@ const PAPERWORK = (() => {
         const [id,val]=pair;if(!['string','boolean'].includes(typeof val)&&!(Array.isArray(val)&&val.every(x=>typeof x==='string')))continue;
         values.set(id,val);pdf.annotationStorage.setValue(id,{value:val});
       }
-      if(signed||xfa){signatures=[];toast(signed?'Digitally signed PDF. Its original signature is protected.':'This XFA form needs an XFA-compatible reader.');}else if(scripted)toast('This form contains actions. Automatic calculations or submission may require another reader.');
-    })().catch(()=>{if(currentPdf===pdf){xfa=true;toast('Form information could not be read. This PDF remains available for reading.');}});
+      if(signed||xfa){signatures=[];toast(signed?'Digitally signed PDF. Its original signature is protected.':'This XFA form needs an XFA-compatible reader.');}
+    })().catch(()=>{if(currentPdf===pdf){toast('Some form details could not be read.');}});
   }
   function assertWritable(){if(signed)throw Error('This PDF already has a digital signature. Download the original to preserve it.');if(xfa)throw Error('This form needs an XFA-compatible reader.');}
   function sync(ref,value){
@@ -1240,7 +1398,65 @@ const scanReading=(()=>{
   const bar=el('section','scan-reading-bar');bar.hidden=true;bar.setAttribute('aria-label','Scanned page');
   const caption=el('span');caption.setAttribute('role','status');bar.append(caption);
   const action=(parent,label,fn)=>{const button=el('button','secondary',label);button.type='button';button.onclick=fn;parent.append(button);return button};
-  const read=action(bar,'Read scanned text',()=>choose('read',target()));
+  const read=action(bar,'Read scanned text',()=>choose('read',target(),preferredPhone()&&!state.barReady?'phone':'local'));
+  let preference={method:'local'};
+  try{const saved=JSON.parse(localStorage.getItem('df-scan-method')||'null');if(saved?.method==='phone'&&typeof saved.origin==='string')preference=saved}catch{}
+  function remember(method,origin){
+    preference=method==='phone'?{method,origin}:{method};
+    try{localStorage.setItem('df-scan-method',JSON.stringify(preference))}catch{}
+  }
+  const phone=action(bar,'Send scanned pages to phone',()=>choose('read',target(),preferredPhone()?'local':'phone'));
+  const savedPack=action(bar,'Open saved English pack',()=>$('#scanPackFile').click());savedPack.hidden=true;
+  const destination=el('details','scan-destination'),address=el('small');destination.append(el('summary','','Phone details'),address);bar.append(destination);
+  function preferredPhone(){return state.service && preference.method==='phone' && preference.origin===state.service}
+  function phoneMessage(text){state.phoneNote=text;caption.textContent=text}
+  function rememberPhone(origin){remember('phone',origin);state.phoneNote=''}
+  async function discover(){
+    if(!navigator.onLine || (location.protocol==='file:'&&!location.hash&&!preference.origin))return;
+    const key=S.id+'|'+location.hash;
+    if(state.discovery?.key===key && state.discovery.until>Date.now())return;
+    const request={key,until:Date.now()+60000};state.discovery=request;state.service=null;
+    try{
+      const result=await discoverOcrEndpoint(AbortSignal.timeout(5000));
+      if(state.discovery!==request || key!==S.id+'|'+location.hash)return;
+      state.service=result.base;
+      if(!bar.hidden)actions();
+    }catch{/* Reading on this device requires no phone. */}
+  }
+  function actions(){
+    const prefer=Boolean(preferredPhone()&&!ocr.host),ready=state.barReady;
+    savedPack.hidden=!state.localError||state.installing||ready;
+    phone.hidden=!state.service||Boolean(ocr.host)||ready||state.installing;
+    phone.textContent=prefer?'Read on this device':'Send scanned pages to phone';
+    destination.hidden=phone.hidden;
+    if(address.textContent!==state.service){address.textContent=state.service||'';destination.open=Boolean(location.hash.includes('host=') && state.service!==preference.origin)}
+    if(!ready)read.textContent=(state.localError||state.fault)?'Retry reading':prefer?'Send scanned pages to phone & read':'Read scanned text';
+    else read.textContent='Read scanned text';
+    read.setAttribute('aria-describedby',read.hidden||!prefer?'':'scanPhoneDestination');
+    destination.id='scanPhoneDestination';
+  }
+  function downloadNotice(text){
+    state.installText=text;
+    if(state.intent?.id===S.id){bar.hidden=false;caption.textContent=text;read.hidden=true;phone.hidden=true;destination.hidden=true}
+    $('#scanPackStatus').textContent=text;
+  }
+  async function downloadPack(response){
+    if(!response.body)return response.arrayBuffer();
+    const bytes=new Uint8Array(pack.bytes),stream=response.body.getReader();
+    let offset=0,old=-1;
+    try{
+      for(;;){
+        const {done,value}=await stream.read();if(done)break;
+        if(offset+value.length>bytes.length)throw Error('English download exceeded the expected size.');
+        bytes.set(value,offset);offset+=value.length;
+        const step=Math.floor(10*offset/bytes.length);
+        if(step!==old){old=step;downloadNotice('Downloading English · '+step*10+'%')}
+      }
+      if(offset!==bytes.length)throw Error('The English download was interrupted.');
+      return bytes.buffer;
+    }finally{stream.releaseLock()}
+  }
+
   const copy=action(bar,'Copy page text',()=>copyText(target()));
   const find=action(bar,'Find in book',()=>{if(innerWidth<=720)document.body.classList.add('mobileSide');document.querySelector('[data-tab=search]')?.click();document.querySelector('input[type=search]')?.focus()});
   const cancelBook=action(bar,'Stop book recognition',()=>endBook());
@@ -1250,10 +1466,10 @@ const scanReading=(()=>{
   dialog.innerHTML='<h2>Read scanned text</h2><p>Turn the words in a page image into text you can read, copy and search.</p><p id="scanPackStatus" role="status"></p><div class="scan-reading-actions"><button id="scanInstall" class="primary"></button><button id="scanExport" hidden class="secondary">Save English pack to a file</button><button id="scanImport" class="secondary">Use a downloaded language pack</button><input id="scanPackFile" type="file" accept=".bin" hidden><button id="scanUseHost" class="secondary">Use a paired phone</button><button id="scanDismiss">Close</button></div>';
   document.body.append(dialog);
   const css=el('style');
-  css.textContent='.scan-reading-bar{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;padding:7px 13px;border-bottom:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px}.scan-reading-bar[hidden],.scan-reading-bar button[hidden]{display:none}.scan-reading-bar span{margin-right:auto}.scan-reading-bar button{font-size:12px;padding:5px 9px}.scan-reading-actions{display:grid;gap:8px}.scan-reading-actions button{text-align:left}.scan-action{cursor:pointer;margin:.45em 0;max-width:100%}';
+  css.textContent='.scan-reading-bar{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;padding:7px 13px;border-bottom:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px}.scan-reading-bar[hidden],.scan-reading-bar button[hidden]{display:none}.scan-reading-bar span{margin-right:auto}.scan-destination{font-size:11px;color:var(--muted);max-width:100%;overflow-wrap:anywhere}.scan-reading-bar button{font-size:12px;padding:5px 9px}.scan-reading-actions{display:grid;gap:8px}.scan-reading-actions button{text-align:left}.scan-action{cursor:pointer;margin:.45em 0;max-width:100%}';
   document.head.append(css);
   const downloadSize=(pack.bytes/1048576).toFixed(1)+' MiB';
-  function installStatus(text){$('#scanPackStatus').textContent=text}
+  function installStatus(text){if(state.installing)downloadNotice(text);else $('#scanPackStatus').textContent=text}
   async function hasPack(){
     if(state.installed!==null)return state.installed;
     if(!db)return false;
@@ -1262,6 +1478,7 @@ const scanReading=(()=>{
   }
   function target(){return state.focus?.id===S.id?state.focus.n:(S.current||1)}
   function focus(n){
+    if(state.focus?.id!==S.id){state.phoneNote=null;state.localError=null}
     if(S.id && S.pages.length)state.focus={id:S.id,n:clamp(Math.round(n)||1,1,S.pages.length)};
   }
   function releaseFocus(){state.focus=null;schedule()}
@@ -1299,17 +1516,19 @@ const scanReading=(()=>{
     $('#scanInstall').textContent=present?'Read on this device':'Download English & read · '+downloadSize;
     installStatus(present?'English is available on this device.':'English recognition keeps pages on this device. The web edition also saves an offline copy of the reader (about 6 MiB).');
   }
-  function choose(intent,n){
+  function choose(intent,n,method='local'){
     state.intent={id:S.id,n,action:intent};
     const page=S.pages[n-1];
     if(!page)return;
+    state.localError=null;state.fault=null;state.phoneNote=null;
     cachedOcr(page,S.id).then(async result=>{
       if(!state.intent || state.intent.id!==S.id || state.intent.n!==n)return;
       if(result){await completeIntent(page,result);return}
+      if(method==='phone'&&!ocr.host&&state.service){const origin=state.service;state.paused=S.id;state.job?.controller.abort();phoneMessage('Connecting to your phone…');if(intent!=='book')go(n);await enablePhoneForScan(origin,S.id);return}
       if(ocr.host){if(intent!=='book')go(n);scheduleOcr();return}
+      remember('local');
       if(await hasPack()){state.paused=null;if(intent!=='book')go(n);schedule();return}
-      await chooserText();
-      if(!dialog.open)dialog.showModal();
+      await install();
     }).catch(error=>toast(error.message));
   }
   function addAction(parent,label,intent,n){
@@ -1332,35 +1551,36 @@ const scanReading=(()=>{
   }
   async function install(file){
     if(state.installing)return;
-    state.installing=true;$('#scanInstall').disabled=$('#scanImport').disabled=true;
+    state.localError=null;state.installing=true;$('#scanInstall').disabled=$('#scanImport').disabled=true;
     const controller=new AbortController();state.installAbort=controller;
     try{
       if(!db)throw Error('This browser cannot save the offline pack. Enable site storage and try again.');
       if(!await hasPack()){
-        installStatus('Preparing English recognition…');
+        installStatus('Preparing English for this device…');
         let bytes;
         if(file){if(file.size!==pack.bytes)throw Error('Choose the English pack for this reader version.');bytes=await file.arrayBuffer()}
         else{
+          if(!navigator.onLine)throw Error('You are offline. Open a saved English pack or reconnect to download it.');
           const base=location.protocol==='file:'?'https://godfather38.github.io/Free-DF-Reader/':location.href;
           const r=await fetch(new URL('scan/'+pack.filename,base),{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
           if(!r.ok)throw Error('English could not be downloaded. Check the connection or import a saved pack.');
-          bytes=await r.arrayBuffer();
+          bytes=await downloadPack(r);
         }
         const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
         if(bytes.byteLength!==pack.bytes || digest!==pack.sha)throw Error('The language pack did not pass verification. Try downloading it again.');
         controller.signal.throwIfAborted();
         await put('states',{id:packKey,bytes});state.installed=true;
       }
-      installStatus('Saving the offline reader…');
-      const shell=await cacheShell();controller.signal.throwIfAborted();
-      if(!shell)toast('English is saved. This browser could not save the offline reader shell.');
+      installStatus('English is ready. Reading your page…');
+      cacheShell().then(saved=>{if(!saved)toast('English is saved. This browser could not save the offline reader shell.')});controller.signal.throwIfAborted();
+      remember('local');
       state.paused=null;
       if(ocr.host)stopOcr('Online sharing is off. Recognition runs on this device.');
       if(dialog.open)dialog.close();
       if(state.intent?.id===S.id&&state.intent.action!=='book')go(state.intent.n);
       schedule();
-    }catch(error){if(!controller.signal.aborted)installStatus(error.message)}
-    finally{state.installing=false;state.installAbort=null;$('#scanInstall').disabled=$('#scanImport').disabled=false}
+    }catch(error){if(!controller.signal.aborted){state.localError=error instanceof TypeError?'English could not be downloaded. Check the connection and retry.':error.message;installStatus(state.localError);if(!dialog.open)toast(state.localError)}}
+    finally{state.installing=false;state.installAbort=null;$('#scanInstall').disabled=$('#scanImport').disabled=false;schedule()}
   }
   $('#scanInstall').onclick=()=>install();
   const manage=el('button','secondary','Offline scan reading');
@@ -1398,6 +1618,7 @@ const scanReading=(()=>{
       const startupFailure=new Promise((_,reject)=>{rejectStart=reject});
       const creating=library.default.createWorker([{code:'eng',data:part('english')}],1,{
         workerPath:workerUrl,workerBlobURL:false,cacheMethod:'none',
+        logger:m=>{const job=state.job;if(job?.scanning&&m.status==='recognizing text'&&job.page===target()){const pct=Math.floor(m.progress*10)*10;if(job.percent!==pct){job.percent=pct;caption.textContent='Reading page '+job.page+' · '+pct+'%'}}},
         errorHandler:error=>{const fault=Error(String(error));rejectStart(fault);state.job?.fail?.(fault)}
       });
       state.worker=await Promise.race([creating,startupFailure]);
@@ -1438,8 +1659,11 @@ const scanReading=(()=>{
   }
   function notice(text,ready,working,empty=false){
     bar.hidden=false;cancelBook.hidden=!processingBook();caption.textContent=text;
-    state.barReady=ready;
-    read.hidden=working||empty||(ready&&S.prefs.mode==='text');copy.hidden=find.hidden=!ready||empty;
+    state.barReady=ready;actions();
+    if(!ready && state.installing)caption.textContent=state.installText||'Preparing English…';
+    else if(!ready&&state.localError)caption.textContent=state.localError;
+    else if(!ready&&state.phoneNote&&!ocr.host)caption.textContent=state.phoneNote;
+    read.hidden=state.installing||working||empty||(ready&&S.prefs.mode==='text');copy.hidden=find.hidden=!ready||empty;
     updatePause();
   }
   function updatePause(){
@@ -1493,10 +1717,11 @@ const scanReading=(()=>{
     const remembered=page.scanHasText?null:await cachedOcr(page,docId);
     const installed=await hasPack();
     if(!valid())return;
+    if(!page.scanHasText&&!remembered)discover();
     if(page.scanHasText)bar.hidden=true;
     else if(remembered)notice(remembered.words.length?'Page '+anchor+' · Text ready':'No readable words found on page '+anchor,true,false,!remembered.words.length);
-    else notice((ocr.host?'Recognizing page '+anchor+' online…':!installed?'Page '+anchor+' is a scan':state.paused===docId?(state.fault||'Offline recognition paused'):'Reading page '+anchor+' on this device…'),false,Boolean(ocr.host)||(installed&&state.paused!==docId));
-    if(state.job || !installed || ocr.host || state.paused===docId)return;
+    else notice((ocr.host?'Recognizing page '+anchor+' online…':(!installed||preference.method==='phone')?'Page '+anchor+' is a scan':state.paused===docId?(state.fault||'Offline recognition paused'):'Reading page '+anchor+' on this device…'),false,Boolean(ocr.host)||(installed&&preference.method==='local'&&state.paused!==docId));
+    if(state.job || !installed || ocr.host || state.paused===docId || preference.method==='phone')return;
     const job={anchor,doc,controller:new AbortController()};state.job=job;
     try{
       for(const n of batch(anchor)){
@@ -1506,7 +1731,7 @@ const scanReading=(()=>{
         if(p.scanHasText===undefined)p.scanHasText=await usableText(p,p.text||await p.proxy.getTextContent());
         if(p.scanHasText || await cachedOcr(p,docId)){visit(n);continue}
         job.controller.signal.throwIfAborted();
-        job.scanning=true;updatePause();
+        job.scanning=true;job.page=n;job.percent=-1;updatePause();
         const recognized=await recognize(p,job);
         job.scanning=false;updatePause();
         if(!valid()||ocr.host)break;
@@ -1533,7 +1758,7 @@ const scanReading=(()=>{
   }
   document.addEventListener('visibilitychange',schedule);
   window.addEventListener('pagehide',()=>{clearTimeout(state.timer);state.job?.controller.abort()});
-  return {target,focus,schedule,native,usableText,finished,noteSearch,addAction,addBook,batch,visit,processingBook};
+  return {rememberPhone,phoneMessage,target,focus,schedule,native,usableText,finished,noteSearch,addAction,addBook,batch,visit,processingBook};
 })();
 
 
