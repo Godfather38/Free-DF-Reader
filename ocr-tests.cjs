@@ -150,7 +150,7 @@ async function main(){
       await page.click('#more');await page.click('#ownerOpen');
       sent.length=0;requests.length=0;bearerChecks=0;await page.evaluate(()=>localStorage.removeItem('df-scan-method'));
       await page.click('#ownerForget');
-      assert(await page.locator('[data-owner-action=start]').isDisabled());
+      await page.waitForFunction(()=>document.querySelector('[data-owner-action=start]').disabled);
       const boundJwk={...recoveryKey};boundJwk.deviceUrl=target;
       await page.locator('#ownerConnection summary').click();await page.fill('#ownerUrl','');
       await page.locator('#ownerFile').setInputFiles({name:'owner.jwk',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(boundJwk))});
@@ -162,7 +162,7 @@ async function main(){
       await page.click('#ownerForget');
       await page.click('#ownerGenerate');await page.click('[data-owner-action=start]');
       await page.waitForFunction(()=>document.querySelector('#ownerStatus').textContent.includes('rejected'));
-      assert(!hosting);assert.equal(controlCount,4);await page.click('#ownerForget');
+      assert(!hosting);assert.equal(controlCount,4);await page.click('#ownerForget');closedSessions=0;
       await page.click('#ownerDialog button:text-is("Close")');
       configRequests=0;
     }

@@ -355,6 +355,7 @@ function refreshOwner(){
 }
 function ownerPublic(jwk){return {kty:'EC',crv:'P-256',x:jwk.x,y:jwk.y}}
 async function useOwnerKey(jwk){
+  await ready;
   if(jwk?.kty!=='EC' || jwk.crv!=='P-256' || !['x','y','d'].every(k=>typeof jwk[k]==='string' && /^[\w-]{43}$/.test(jwk[k])))throw Error('Choose a private P-256 owner key file.');
   const bound=jwk.deviceUrl===undefined?null:parseOcrEndpoint(jwk.deviceUrl);
   const canonical=JSON.stringify({crv:'P-256',kty:'EC',x:jwk.x,y:jwk.y});
