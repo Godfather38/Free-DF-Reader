@@ -9,8 +9,10 @@ final class DirectApi implements DirectServer.Endpoint {
     interface Recognition {String run(String reader,boolean visible,byte[] bytes)throws Exception;void close();}
     interface Factory {Recognition open();}
     private final Wireless settings;private final Accounts accounts;private final Factory factory;private final Runnable changed;
+    private final java.util.function.Supplier<String> origin;
     private Recognition engine;private boolean closed;
-    DirectApi(Wireless settings,Accounts accounts,Factory factory,Runnable changed){
+    DirectApi(Wireless settings,Accounts accounts,Factory factory,Runnable changed,java.util.function.Supplier<String> origin){
+        this.origin=origin;
         this.settings=settings;this.accounts=accounts;this.factory=factory;this.changed=changed;
         restore();
     }
@@ -26,7 +28,7 @@ final class DirectApi implements DirectServer.Endpoint {
             if(closed || !settings.standby())return reply(503,"{}");
             JSONObject command=new JSONObject(new String(body,StandardCharsets.UTF_8));
             if ("login".equals(command.optString("action"))) {
-                JSONObject owner=settings.ownerLogin(command);
+                JSONObject owner=settings.ownerLogin(command,origin.get());
                 return owner==null ? reply(401,"{}") : reply(200,owner.toString());
             }
             boolean allowed=authorization==null ? settings.apply(command)

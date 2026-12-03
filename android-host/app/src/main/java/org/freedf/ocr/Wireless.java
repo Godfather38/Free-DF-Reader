@@ -72,8 +72,9 @@ final class Wireless {
         }
     }
 
-    JSONObject ownerLogin(JSONObject command) throws Exception {
+    JSONObject ownerLogin(JSONObject command,String registeredOrigin) throws Exception {
         synchronized(prefs) {
+            if(registeredOrigin==null || registeredOrigin.isEmpty() || !registeredOrigin.equals(command.optString("origin")))return null;
             if(!"login".equals(command.optString("action")) || !applyLocked(command,System.currentTimeMillis()/1000))return null;
             String token=Accounts.newSessionToken();
             if(!prefs.edit().putString("owner."+Accounts.sessionKey(token),device()).commit())

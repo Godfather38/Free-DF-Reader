@@ -33,6 +33,7 @@ final class Commands {
         long ts=c.getLong("expires");
         if(ts<now || ts>now+90)return false;
         String data="freedf-control-v1\n"+id+"\n"+action+"\n"+ts+"\n"+nonce;
+        if(action.equals("login")) data+="\n"+c.getString("origin");
         byte[] raw=bytes(c.getString("signature"));
         if(raw.length!=64)return false;
         byte[] r=new BigInteger(1,Arrays.copyOfRange(raw,0,32)).toByteArray();

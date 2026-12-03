@@ -19,12 +19,16 @@ public class DirectHttpTest {
         System.arraycopy(source,source.length-n,dest,dest.length-n,n);return dest;
     }
     private static JSONObject sign(KeyPair pair,String id,String action)throws Exception{
+        return sign(pair,id,action,"login".equals(action)?"https://phone.example":null);
+    }
+    private static JSONObject sign(KeyPair pair,String id,String action,String origin)throws Exception{
         long expires=System.currentTimeMillis()/1000+60;
         byte[] bytes=new byte[24];new SecureRandom().nextBytes(bytes);String nonce=url64(bytes);
         String data="freedf-control-v1\n"+id+"\n"+action+"\n"+expires+"\n"+nonce;
+        if(origin!=null)data+="\n"+origin;
         Signature sig=Signature.getInstance("SHA256withECDSAinP1363Format");
         sig.initSign(pair.getPrivate());sig.update(data.getBytes(StandardCharsets.UTF_8));
-        return new JSONObject().put("deviceId",id).put("action",action).put("expires",expires).put("nonce",nonce).put("signature",url64(sig.sign()));
+        return new JSONObject().put("deviceId",id).put("action",action).put("expires",expires).put("nonce",nonce).put("origin",origin).put("signature",url64(sig.sign()));
     }
     private static final class Response{
         final int code;final String body;
@@ -53,7 +57,7 @@ public class DirectHttpTest {
         DirectApi api=new DirectApi(settings,accounts,()->new DirectApi.Recognition(){
             public String run(String reader,boolean visible,byte[] bytes){return "{\"synthetic\":true}";}
             public void close(){}
-        },()->{});
+        },()->{},()->"https://phone.example");
         try(DirectServer listener=new DirectServer(InetAddress.getLoopbackAddress(),0,"https://example.test",api)){
             listener.start();int p=listener.port();
             assertEquals(200,send(p,"/health","GET",null,null,false).code);
@@ -83,6 +87,12 @@ public class DirectHttpTest {
             assertEquals(200,send(p,"/session","DELETE",null,bearer,false).code);
             assertEquals(401,send(p,"/session","GET",null,bearer,false).code);
             byte[] start="{\"action\":\"start\"}".getBytes(StandardCharsets.UTF_8);
+            for(String wrong:new String[]{null,"https://other.example"}){
+                JSONObject invalid=sign(kp,settings.device(),"login",wrong);
+                assertEquals(401,send(p,"/control","POST",invalid.toString().getBytes(StandardCharsets.UTF_8),null,false).code);
+                invalid.put("origin","https://phone.example");
+                assertEquals(401,send(p,"/control","POST",invalid.toString().getBytes(StandardCharsets.UTF_8),null,false).code);
+            }
             byte[] signedLogin=sign(kp,settings.device(),"login").toString().getBytes(StandardCharsets.UTF_8);
             JSONObject ownerInfo=new JSONObject(send(p,"/control","POST",signedLogin,null,false).body);
             assertEquals("owner",ownerInfo.getString("role"));assertFalse(ownerInfo.getBoolean("running"));

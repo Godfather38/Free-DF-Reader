@@ -31,7 +31,9 @@ public final class HostService extends Service {
         lifecycle.execute(()->{
             if(stopped)return;
             try{
-                if(api==null)api=new DirectApi(settings,accounts,PageServer::new,()->notification(summary()));
+                if(api==null)api=new DirectApi(settings,accounts,PageServer::new,()->notification(summary()),()->{
+                    PhoneTunnel current=currentTunnel;return current==null ? "" : current.address();
+                });
                 else api.restore();
                 if(server==null){
                     server=new DirectServer(InetAddress.getByName("127.0.0.1"),8788,"https://godfather38.github.io",api);
