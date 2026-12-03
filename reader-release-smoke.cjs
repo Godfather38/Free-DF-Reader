@@ -44,6 +44,51 @@ async function main(){
   await page.keyboard.press('Control+v');
   assert.match(await page.locator('#pasteTest').inputValue(),/^greenhouse[.,]?$/i);
   await page.locator('#pasteTest').evaluate(node=>node.remove());
+  // Use the sample's actual printed positions, then drag there in a clean browser.
+  const samplePoints=await word.evaluate(last=>{
+    const words=[...last.parentElement.querySelectorAll('span')],i=words.indexOf(last);
+    const pageRect=last.closest('.page').getBoundingClientRect();
+    return words.slice(i,i+3).map(span=>{
+      const r=span.getBoundingClientRect();
+      return {x:(r.x+r.width/2-pageRect.x)/pageRect.width,y:(r.y+r.height/2-pageRect.y)/pageRect.height,text:span.textContent};
+    });
+  });
+  const clean=await browser.newContext({viewport:{width:1100,height:900},permissions:['clipboard-read','clipboard-write']});
+  const fresh=await clean.newPage();
+  await fresh.goto(base+'?sample=garden');
+  await fresh.getByRole('button',{name:'Select text on page'}).waitFor();
+  const firstPage=fresh.locator('#pages .page').first();
+  await firstPage.scrollIntoViewIfNeeded();
+  await firstPage.evaluate((page,y)=>{
+    const reader=document.querySelector('#reader'),rect=page.getBoundingClientRect(),view=reader.getBoundingClientRect();
+    reader.scrollTop+=rect.y+rect.height*y-view.y-view.height/2;
+  },samplePoints[0].y);
+  await fresh.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const r=await firstPage.boundingBox();
+  const points=samplePoints.map(p=>({x:r.x+r.width*p.x,y:r.y+r.height*p.y}));
+  for(const point of [points[0],points[2]])assert.ok(await firstPage.evaluate((page,p)=>page.contains(document.elementFromPoint(p.x,p.y)),point),'Sample word must be visible before dragging.');
+  await fresh.mouse.move(points[0].x,points[0].y);await fresh.mouse.down();
+  await fresh.mouse.move(points[2].x,points[2].y,{steps:14});await fresh.mouse.up();
+  const copy=fresh.getByRole('group',{name:'Selected text'}).getByRole('button',{name:'Copy',exact:true});
+  await copy.click({timeout:90000});
+  assert.equal(await fresh.evaluate(()=>navigator.clipboard.readText()),samplePoints.map(p=>p.text).join(' '));
+  console.log('Fresh scan: first drag copied exactly '+samplePoints.map(p=>p.text).join(' '));
+  await clean.close();
+
+  const selectWord=()=>word.evaluate(node=>{
+    const selection=getSelection(),range=document.createRange();range.selectNodeContents(node);
+    selection.removeAllRanges();selection.addRange(range);
+  });
+  const tools=page.getByRole('group',{name:'Selected text'});
+  await selectWord();
+  await tools.getByRole('button',{name:'Highlight',exact:true}).tap();
+  await page.locator('.page .editable-mark').first().waitFor({state:'attached'});
+  await selectWord();
+  await tools.getByRole('button',{name:'Add note'}).tap();
+  await page.locator('#noteText').fill('Meet here after lunch');
+  await page.getByRole('button',{name:'Save note'}).tap();
+  await page.locator('.page .pin').first().waitFor({state:'attached'});
+
   await scan.getByRole('button',{name:'Read scanned text'}).tap();
   assert(!(await page.locator('#scanReadingDialog').isVisible()),'One tap must start reading without an OCR chooser');
   await page.waitForFunction(()=>!document.querySelector('#flow').hidden&&/greenhouse/i.test(document.querySelector('.flow-page[data-page="1"]')?.innerText||''),null,{timeout:90000});

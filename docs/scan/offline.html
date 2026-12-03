@@ -15,7 +15,7 @@ body{--paper:#fff;--paper-ink:#29352e;--read-font:Georgia,serif;--read-size:21px
  .ocr-match{position:absolute;background:#ffe13680;outline:2px solid #bc6700;pointer-events:none;z-index:4}
 
 .accessible-pdf-text{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:normal}.skip-reader{position:fixed;left:12px;top:-100px;z-index:9999;padding:12px;background:Canvas;color:CanvasText}.skip-reader:focus{top:8px}dialog{max-height:calc(100dvh - 24px);overflow:auto}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #4178ce;outline-offset:2px}@media(max-width:720px){.dock{max-width:calc(100vw - 12px);overflow-x:auto}.dock button,nav.toolbar button{min-height:40px} .dock button{flex-shrink:0}dialog{max-width:calc(100vw - 20px)}aside{max-width:calc(100vw - 16px)}}
-</style></head><body>
+.passage-tools{position:fixed;z-index:50;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);white-space:nowrap}.passage-tools[hidden]{display:none}.passage-tools button:focus-visible{outline:2px solid var(--accent)}</style></head><body>
 <svg style="display:none" aria-hidden="true"><defs>
 <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 4h6a4 4 0 0 1 3 2 4 4 0 0 1 3-2h6v15h-6a4 4 0 0 0-3 2 4 4 0 0 0-3-2H3zM12 6v15"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></symbol><symbol id="i-select" viewBox="0 0 24 24"><path d="m5 3 14 10-7 1-3 7z"/></symbol><symbol id="i-highlight" viewBox="0 0 24 24"><path d="m14 3 7 7-9 9-7-7zM5 12l-2 7 2 2 7-2M3 22h12"/></symbol><symbol id="i-note" viewBox="0 0 24 24"><path d="M4 3h16v13l-5 5H4zM15 21v-6h5M8 8h8M8 12h5"/></symbol><symbol id="i-ink" viewBox="0 0 24 24"><path d="m16 3 5 5-13 13H3v-5zM13 6l5 5M3 21l5-5"/></symbol><symbol id="i-underline" viewBox="0 0 24 24"><path d="M6 3v9a6 6 0 0 0 12 0V3M4 22h16"/></symbol><symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="m9 5-6 6 6 6M3 11h11a6 6 0 0 1 0 12"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 12l3 3 5-6"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12z"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path d="m8 4-5 5 5 5M3 9h10a7 7 0 0 1 0 14"/></symbol>
 </defs></svg>
@@ -26,7 +26,8 @@ body{--paper:#fff;--paper-ink:#29352e;--read-font:Georgia,serif;--read-size:21px
 <div id="dock" class="dock" role="toolbar" aria-label="Annotation tools" hidden><button data-tool="select" title="Select text (V)" aria-label="Select text" aria-pressed="true"><svg class="icon"><use href="#i-select"/></svg></button><button data-tool="bookmark" title="Place red ribbon (B)" aria-label="Place red ribbon" aria-pressed="false"><svg class="icon"><use href="#i-bookmark"/></svg></button><button data-tool="highlight" title="Highlight selected text (H)" aria-label="Highlight text" aria-pressed="false"><svg class="icon"><use href="#i-highlight"/></svg></button><button data-tool="underline" title="Underline selected text (U)" aria-label="Underline text" aria-pressed="false"><svg class="icon"><use href="#i-underline"/></svg></button><button data-tool="note" title="Place a note (N)" aria-label="Place note" aria-pressed="false"><svg class="icon"><use href="#i-note"/></svg></button><button data-tool="ink" title="Draw ink (D)" aria-label="Draw ink" aria-pressed="false"><svg class="icon"><use href="#i-ink"/></svg></button><button id="shapeTool" title="Shapes and straight lines" aria-label="Shapes and straight lines" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="11" rx="1"/><circle cx="16" cy="16" r="5"/></svg></button><button id="markStyle" title="Style for new marks" aria-label="Style for new marks"><svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"/></svg></button><input id="color" type="color" value="#eebd49" aria-label="Annotation color"><span class="divider"></span><button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="icon"><use href="#i-undo"/></svg></button></div><div class="progress" id="progress"></div><footer class="statusbar"><span id="status">A quieter way to read.</span><button id="backupNow" hidden>Back up marks</button><span id="saveStatus">Private · On your device</span></footer></main></div>
 <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden><input id="importInput" type="file" accept="application/json,.json" hidden><div id="toast" class="toast" role="status" aria-live="polite"></div>
 <dialog id="noteDialog"><form method="dialog"><div class="eyebrow">A thought worth keeping</div><h2 id="noteTitle">Leave a note.</h2><textarea id="noteText" aria-label="Note text" maxlength="20000" placeholder="What caught your attention?"></textarea><div class="buttons"><button value="cancel">Cancel</button><button class="primary" value="save">Save note</button></div></form></dialog>
-<dialog id="menuDialog"><div class="eyebrow">Your document, your way</div><h2>Take it with you.</h2><p>Save an editable backup of your ribbons, notes, highlights, and ink.</p><div style="display:grid;gap:8px"><button class="secondary" id="exportJson">Export marks & reading state · JSON</button><button class="secondary" id="importJson">Import marks · JSON</button><button class="secondary" id="exportEditablePdf">Export editable highlights &amp; notes · PDF</button><button class="secondary" id="exportPdf">Export visible copy of all marks · PDF</button><button class="secondary" id="originalPdf">Download original PDF</button><button class="secondary" id="ownerOpen">OCR host controls</button><button class="secondary" id="ocrOptions">Scan recognition</button><button class="secondary" id="help">Keyboard shortcuts & privacy</button></div><div class="buttons"><button onclick="this.closest('dialog').close()">Done</button></div></dialog>
+<dialog id="searchPdfDialog"><h2>Save searchable PDF</h2><p id="searchPdfProgress" role="status"></p><button id="cancelSearchPdf">Cancel</button></dialog>
+<dialog id="menuDialog"><div class="eyebrow">Your document, your way</div><h2>Take it with you.</h2><p>Save an editable backup of your ribbons, notes, highlights, and ink.</p><div style="display:grid;gap:8px"><button class="secondary" id="exportJson">Export marks & reading state · JSON</button><button class="secondary" id="importJson">Import marks · JSON</button><button class="secondary" id="exportEditablePdf">Export editable highlights &amp; notes · PDF</button><button class="secondary" id="exportPdf">Export visible copy of all marks · PDF</button><button class="secondary" id="exportSearchPdf">Save searchable PDF</button><button class="secondary" id="originalPdf">Download original PDF</button><button class="secondary" id="ownerOpen">OCR host controls</button><button class="secondary" id="ocrOptions">Scan recognition</button><button class="secondary" id="help">Keyboard shortcuts & privacy</button></div><div class="buttons"><button onclick="this.closest('dialog').close()">Done</button></div></dialog>
 <dialog id="helpDialog"><h2>A few small shortcuts.</h2><div id="helpGrid"></div><p style="margin-top:24px">PDFs are processed locally. Online scan recognition sends scanned page images to the destination shown when you enable it for a PDF. Browser storage can be cleared or evicted: export JSON backups for anything important.</p><p>Text tools require a PDF with a text layer; scan recognition adds search and Comfort text for scanned pages. Save an editable review copy to share highlights and notes. For a fixed copy of all your marks, export an annotated PDF. The original file is never changed.</p><div class="buttons"><button onclick="this.closest('dialog').close()">Got it</button></div></dialog>
 <dialog id="shapeDialog"><div class="eyebrow">A little more precision</div><h2>Make your mark.</h2><div class="shapegrid"><button data-shape="line">╱ Straight line</button><button data-shape="arrow">↗ Arrow</button><button data-shape="rectangle">▭ Rectangle</button><button data-shape="ellipse">◯ Ellipse</button></div><p style="margin-top:20px">Drag on the PDF. Hold Shift for a square, circle, or a line snapped to 45°.</p><div class="buttons"><button onclick="this.closest('dialog').close()">Cancel</button></div></dialog>
 <dialog id="styleDialog"><form method="dialog"><div class="eyebrow" id="styleContext">Your personal palette</div><h2 id="styleTitle">Style your marks.</h2><label class="field">Color<input id="styleColor" type="color" value="#eebd49"></label><label class="field">Opacity<span><input id="styleOpacity" type="range" min="5" max="100" value="90"><output id="opacityValue">90%</output></span></label><label class="field" id="widthField">Stroke width<span><input id="styleWidth" type="range" min="0.5" max="16" step="0.5" value="2"><output id="widthValue">2 pt</output></span></label><label class="field" id="fillField">Fill closed shape<input id="styleFill" type="checkbox"></label><div class="style-sample"><svg viewBox="0 0 300 56"><path id="stylePreview" d="M 20 38 Q 80 0 135 30 T 280 20" fill="none" stroke="#eebd49" stroke-width="2"/></svg></div><p id="styleHint" style="margin-top:16px">Applies to new marks made with the current tool.</p><div class="buttons"><button value="cancel">Cancel</button><button value="save" class="primary">Save style</button></div></form></dialog>
@@ -221,7 +222,7 @@ async function runOcr() {
     if(host===ocr.host && (!controller.signal.aborted || timedOut)) {
       const message=timedOut?'Online scan recognition timed out.':error instanceof TypeError?'The OCR service could not be reached. Check your connection.':error.message;
       stopOcr(message);scanReading.phoneMessage(message);
-      toast(message+' Page sharing paused.');
+      if(!await scanReading.fallback())toast(message+' Page sharing paused.');
     }
   } finally {
     clearTimeout(timeout);
@@ -246,7 +247,7 @@ async function paintScanSelection(page) {
   const width=page.viewport.width,height=page.viewport.height;
   let previous;
   for(const word of result.words){
-    if(previous)layer.append(document.createTextNode(previous.block!==word.block?'\n\n':previous.line!==word.line?'\n':' '));
+    if(previous)layer.append(document.createTextNode(previous.block!==word.block?'\n\n':' '));
     const span=el('span','',word.text),size=Math.max(1,height*word.height);
     ctx.font=size+'px sans-serif';
     Object.assign(span.style,{left:100*word.x+'%',top:100*word.y+'%',font:ctx.font,lineHeight:'1',transform:'scaleX('+(width*word.width/Math.max(.01,ctx.measureText(word.text).width))+')'});
@@ -254,15 +255,62 @@ async function paintScanSelection(page) {
   }
   native.after(layer);
 }
+function passageText(range) {
+  const node=range.commonAncestorContainer;
+  const layer=(node.nodeType===1?node:node.parentElement)?.closest('.scanSelection');
+  return layer ? range.cloneContents().textContent : range.toString();
+}
 document.addEventListener('copy',event=>{
-    const selection=getSelection();
-    if(!event.clipboardData||!selection.rangeCount||selection.isCollapsed)return;
-    const range=selection.getRangeAt(0);
-    const common=range.commonAncestorContainer;
-    if(!(common.nodeType===1?common:common.parentElement)?.closest('.scanSelection'))return;
-    event.clipboardData.setData('text/plain',range.cloneContents().textContent);
-    event.preventDefault();
-  });
+  const selection=getSelection();
+  if(!event.clipboardData || !selection.rangeCount || selection.isCollapsed)return;
+  const range=selection.getRangeAt(0),node=range.commonAncestorContainer;
+  if(!(node.nodeType===1?node:node.parentElement)?.closest('.scanSelection'))return;
+  event.clipboardData.setData('text/plain',passageText(range));
+  event.preventDefault();
+});
+const passageTools=el('div','passage-tools');
+passageTools.hidden=true;
+passageTools.setAttribute('role','group');
+passageTools.setAttribute('aria-label','Selected text');
+document.body.append(passageTools);
+let chosenPassage=null;
+function updatePassageTools(){
+  if(passageTools.contains(document.activeElement) && chosenPassage && chosenPassage.doc===S.pdf && chosenPassage.range.startContainer.isConnected)return;
+  const sel=getSelection();
+  const range=sel.rangeCount&&!sel.isCollapsed?sel.getRangeAt(0):null;
+  function layerFor(node){return (node?.nodeType===1?node:node?.parentElement)?.closest('#pages .textLayer')}
+  const show=range && S.tool==='select' && layerFor(range.startContainer) && layerFor(range.endContainer) && !document.querySelector('dialog[open]');
+  chosenPassage=show?{range:range.cloneRange(),doc:S.pdf}:null;
+  passageTools.hidden=!show;
+}
+document.addEventListener('selectionchange',updatePassageTools);
+passageTools.addEventListener('pointerdown',event=>event.preventDefault());
+for(const label of ['Copy','Highlight','Add note']){
+  const button=el('button','',label);
+  button.type='button';
+  passageTools.append(button);
+  button.onclick=async()=>{
+    const saved=chosenPassage;
+    if(!saved || saved.doc!==S.pdf || !saved.range.startContainer.isConnected)return;
+    const range=saved.range,selection=getSelection();
+    selection.removeAllRanges();selection.addRange(range);
+    if(label==='Copy'){
+      try{await navigator.clipboard.writeText(passageText(range));toast('Passage copied.')}
+      catch{if(document.execCommand('copy'))toast('Passage copied.');else toast('Use the Copy command for the selected text.')}
+    }else if(label==='Highlight'){
+      captureSelection('highlight');
+    }else{
+      const first=Array.from(range.getClientRects()).find(rect=>rect.width>0 && rect.height>0);
+      const page=S.pages.find(p=>p.el.contains(range.startContainer));
+      if(!page || !first)return;
+      const rect=page.el.getBoundingClientRect();
+      selection.removeAllRanges();
+      await editNote({type:'note',page:page.n,point:page.viewport.convertToPdfPoint(first.left-rect.left,first.top-rect.top),text:''});
+    }
+    passageTools.hidden=true;chosenPassage=null;
+  };
+}
+
 function paintOcrHit(page) {
   const hit=S.hit;
   page.el.querySelectorAll('.ocr-match').forEach(e=>e.remove());
@@ -885,14 +933,14 @@ function changed(){for(let p of S.pages)if(p.rendered)drawMarks(p);save();if(S.t
 function add(a){checkpoint();S.marks.push({id:uid(),created:Date.now(),color:a.type==='bookmark'?'#d44b40':$('#color').value,...newStyle(a.type),...a});changed()}
 function undo(redo=false){let from=redo?S.redo:S.undo,to=redo?S.undo:S.redo;if(!from.length)return;to.push(JSON.stringify(S.marks));S.marks=JSON.parse(from.pop());changed();toast(redo?'Change restored.':'Last change undone.')}
 function point(p,e){let r=p.el.getBoundingClientRect();return p.viewport.convertToPdfPoint(clamp(e.clientX-r.left,0,r.width),clamp(e.clientY-r.top,0,r.height))}
-function bindPage(p){let stroke=null,preview=null,kind=null,start=null;const draft=e=>{let end=point(p,e);if(kind==='ink'){for(let ev of e.getCoalescedEvents?.()||[e])stroke.push(point(p,ev));return {type:'ink',page:p.n,points:stroke,color:$('#color').value,...newStyle('ink')}}let a=p.viewport.convertToViewportPoint(...start),b=p.viewport.convertToViewportPoint(...end),dx=b[0]-a[0],dy=b[1]-a[1];if(e.shiftKey){if(['rectangle','ellipse'].includes(kind)){let d=Math.max(Math.abs(dx),Math.abs(dy));b=[a[0]+Math.sign(dx||1)*d,a[1]+Math.sign(dy||1)*d]}else{let angle=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*Math.PI/4,len=Math.hypot(dx,dy);b=[a[0]+Math.cos(angle)*len,a[1]+Math.sin(angle)*len]}}let points;if(kind==='ellipse'){let cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2;points=Array.from({length:64},(_,i)=>[cx+Math.abs(b[0]-a[0])/2*Math.cos(i*Math.PI/32),cy+Math.abs(b[1]-a[1])/2*Math.sin(i*Math.PI/32)])}else if(kind==='rectangle')points=[a,[b[0],a[1]],b,[a[0],b[1]]];else points=[a,b];return {type:'shape',shape:kind,page:p.n,points:points.map(x=>p.viewport.convertToPdfPoint(...x)),color:$('#color').value,...newStyle('shape')}};p.el.addEventListener('pointerdown',e=>{if(e.target.closest('button')||e.button!==0)return;if(['ink','shape'].includes(S.tool)){e.preventDefault();p.el.setPointerCapture(e.pointerId);kind=S.tool==='ink'?'ink':S.shape;start=point(p,e);stroke=[start];preview=svgNode('svg',{class:'marks',width:p.viewport.width,height:p.viewport.height});p.el.append(preview)}});p.el.addEventListener('pointermove',e=>{if(!stroke)return;let a=draft(e);preview.replaceChildren(shapeSVG(a,p));preview.style.opacity=a.opacity});p.el.addEventListener('pointercancel',()=>{stroke=null;preview?.remove()});p.el.addEventListener('pointerup',e=>{if(e.target.closest('button'))return;if(stroke){let a=draft(e),end=point(p,e);if(Math.hypot(end[0]-start[0],end[1]-start[1])>.5||kind==='ink'&&stroke.length>2)add(a);stroke=null;preview?.remove();return}if(S.tool==='bookmark'){add({type:'bookmark',page:p.n,point:point(p,e),text:'Ribbon · page '+p.n});toast('Ribbon placed. Press J to return to this exact spot.')}if(S.tool==='note')editNote({type:'note',page:p.n,point:point(p,e),text:''})})}
-function captureSelection(type){let sel=getSelection();if(!sel||sel.isCollapsed||!sel.rangeCount)return false;let range=sel.getRangeAt(0),items=[];for(let p of S.pages){let layer=p.el.querySelector('.scanSelection')||p.el.querySelector('.textLayer');if(!layer||!range.intersectsNode(layer))continue;let rect=p.el.getBoundingClientRect(),quads=[];for(let span of layer.querySelectorAll('span')){if(!span.firstChild||span.firstChild.nodeType!==3||!range.intersectsNode(span))continue;let r=document.createRange();r.selectNodeContents(span);if(span.contains(range.startContainer))r.setStart(range.startContainer,range.startOffset);if(span.contains(range.endContainer))r.setEnd(range.endContainer,range.endOffset);for(let box of r.getClientRects()){if(box.width<.5||box.height<.5)continue;let x1=clamp(box.left-rect.left,0,rect.width),y1=clamp(box.top-rect.top,0,rect.height),x2=clamp(box.right-rect.left,0,rect.width),y2=clamp(box.bottom-rect.top,0,rect.height);let corners=[[x1,y1],[x2,y1],[x2,y2],[x1,y2]],shift=((p.viewport.rotation/90)%4+4)%4;quads.push([...corners.slice(shift),...corners.slice(0,shift)].map(x=>p.viewport.convertToPdfPoint(...x)))}}if(quads.length)items.push({id:uid(),type,page:p.n,quads,text:sel.toString().slice(0,4000),color:$('#color').value,...newStyle(type),created:Date.now()})}if(!items.length)return false;checkpoint();S.marks.push(...items);sel.removeAllRanges();changed();toast(type==='highlight'?'Highlight saved.':'Underline saved.');return true}
+function bindPage(p){scanGestures.bind(p);let stroke=null,preview=null,kind=null,start=null;const draft=e=>{let end=point(p,e);if(kind==='ink'){for(let ev of e.getCoalescedEvents?.()||[e])stroke.push(point(p,ev));return {type:'ink',page:p.n,points:stroke,color:$('#color').value,...newStyle('ink')}}let a=p.viewport.convertToViewportPoint(...start),b=p.viewport.convertToViewportPoint(...end),dx=b[0]-a[0],dy=b[1]-a[1];if(e.shiftKey){if(['rectangle','ellipse'].includes(kind)){let d=Math.max(Math.abs(dx),Math.abs(dy));b=[a[0]+Math.sign(dx||1)*d,a[1]+Math.sign(dy||1)*d]}else{let angle=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*Math.PI/4,len=Math.hypot(dx,dy);b=[a[0]+Math.cos(angle)*len,a[1]+Math.sin(angle)*len]}}let points;if(kind==='ellipse'){let cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2;points=Array.from({length:64},(_,i)=>[cx+Math.abs(b[0]-a[0])/2*Math.cos(i*Math.PI/32),cy+Math.abs(b[1]-a[1])/2*Math.sin(i*Math.PI/32)])}else if(kind==='rectangle')points=[a,[b[0],a[1]],b,[a[0],b[1]]];else points=[a,b];return {type:'shape',shape:kind,page:p.n,points:points.map(x=>p.viewport.convertToPdfPoint(...x)),color:$('#color').value,...newStyle('shape')}};p.el.addEventListener('pointerdown',e=>{if(e.target.closest('button')||e.button!==0)return;if(['ink','shape'].includes(S.tool)){e.preventDefault();p.el.setPointerCapture(e.pointerId);kind=S.tool==='ink'?'ink':S.shape;start=point(p,e);stroke=[start];preview=svgNode('svg',{class:'marks',width:p.viewport.width,height:p.viewport.height});p.el.append(preview)}});p.el.addEventListener('pointermove',e=>{if(!stroke)return;let a=draft(e);preview.replaceChildren(shapeSVG(a,p));preview.style.opacity=a.opacity});p.el.addEventListener('pointercancel',()=>{stroke=null;preview?.remove()});p.el.addEventListener('pointerup',e=>{if(e.target.closest('button'))return;if(stroke){let a=draft(e),end=point(p,e);if(Math.hypot(end[0]-start[0],end[1]-start[1])>.5||kind==='ink'&&stroke.length>2)add(a);stroke=null;preview?.remove();return}if(S.tool==='bookmark'){add({type:'bookmark',page:p.n,point:point(p,e),text:'Ribbon · page '+p.n});toast('Ribbon placed. Press J to return to this exact spot.')}if(S.tool==='note')editNote({type:'note',page:p.n,point:point(p,e),text:''})})}
+function captureSelection(type){let sel=getSelection();if(!sel||sel.isCollapsed||!sel.rangeCount)return false;let range=sel.getRangeAt(0),items=[];for(let p of S.pages){let layer=p.el.querySelector('.scanSelection')||p.el.querySelector('.textLayer');if(!layer||!range.intersectsNode(layer))continue;let rect=p.el.getBoundingClientRect(),quads=[];for(let span of layer.querySelectorAll('span')){if(!span.firstChild||span.firstChild.nodeType!==3||!range.intersectsNode(span))continue;let r=document.createRange();r.selectNodeContents(span);if(span.contains(range.startContainer))r.setStart(range.startContainer,range.startOffset);if(span.contains(range.endContainer))r.setEnd(range.endContainer,range.endOffset);for(let box of r.getClientRects()){if(box.width<.5||box.height<.5)continue;let x1=clamp(box.left-rect.left,0,rect.width),y1=clamp(box.top-rect.top,0,rect.height),x2=clamp(box.right-rect.left,0,rect.width),y2=clamp(box.bottom-rect.top,0,rect.height);let corners=[[x1,y1],[x2,y1],[x2,y2],[x1,y2]],shift=((p.viewport.rotation/90)%4+4)%4;quads.push([...corners.slice(shift),...corners.slice(0,shift)].map(x=>p.viewport.convertToPdfPoint(...x)))}}if(quads.length)items.push({id:uid(),type,page:p.n,quads,text:passageText(range).slice(0,4000),color:$('#color').value,...newStyle(type),created:Date.now()})}if(!items.length)return false;checkpoint();S.marks.push(...items);sel.removeAllRanges();changed();toast(type==='highlight'?'Highlight saved.':'Underline saved.');return true}
 document.addEventListener('pointerup',e=>{if(e.target.closest('#pages')&&['highlight','underline'].includes(S.tool))setTimeout(()=>captureSelection(S.tool),10)});
 function setTool(t){if(S.prefs.mode==='text'){toast('Switch to Original PDF to annotate.');return}S.tool=t;$('#shapeTool').setAttribute('aria-pressed',t==='shape');$$('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));for(let p of S.pages)p.el.dataset.mode=t;status({shape:'Drag to draw a '+S.shape+'. Hold Shift to constrain its proportions.',select:'Select and copy text naturally.',bookmark:'Click any point on a page to place a red ribbon.',highlight:'Drag across text to highlight it.',underline:'Drag across text to underline it.',note:'Click a point on the page to leave a note.',ink:'Draw directly on the page. Your strokes save automatically.'}[t]);if(['highlight','underline'].includes(t))captureSelection(t)}
 async function editNote(a){$('#noteTitle').textContent=a.id?'Edit note':'Leave a note.';$('#noteText').value=a.text||'';$('#noteDialog').showModal();$('#noteText').focus();let result=await new Promise(resolve=>$('#noteDialog').addEventListener('close',()=>resolve($('#noteDialog').returnValue),{once:true}));if(result!=='save'||!$('#noteText').value.trim())return;if(a.id){checkpoint();a.text=$('#noteText').value.trim();changed()}else add({...a,text:$('#noteText').value.trim()})}
 async function sidebar(){let tab=S.tab,root=$('#sidecontent');root.replaceChildren();$$('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));if(tab==='library'){let docs=[];try{docs=await transaction('docs','readonly',s=>s.getAll())||[]}catch{}if(S.tab!==tab)return;root.append(el('div','eyebrow','Recent documents'));if(!docs.length)root.append(el('p','empty','Your next good read belongs here. Open a PDF to start your local library.'));for(let d of docs.sort((a,b)=>b.updated-a.updated)){let card=el('div','sidecard'+(d.id===S.id?' active':''));let b=el('button','open',d.name);b.onclick=()=>d.blob?loadFile(new File([d.blob],d.name,{type:'application/pdf'})):toast('Choose this PDF again with Open PDF. Its marks are remembered.');card.append(b,el('small','',d.pages+' pages · '+(d.blob?'Available offline':'Reopen from device')));let actions=el('div','actions'),del=el('button','danger','Remove');del.onclick=async()=>{if(!confirm('Remove this PDF from the library? Saved marks remain until browser data is cleared.'))return;await transaction('docs','readwrite',s=>s.delete(d.id));sidebar()};actions.append(del);card.append(actions);root.append(card)}}else if(tab==='annotations'){let top=el('div','eyebrow',S.marks.length+' saved marks');root.append(top);let filter=el('select');filter.setAttribute('aria-label','Filter annotation type');filter.style.cssText='width:100%;padding:8px;margin:12px 0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px';for(let t of ['all','bookmark','highlight','underline','note','ink','shape']){let o=el('option','',t==='all'?'All marks':t[0].toUpperCase()+t.slice(1));o.value=t;filter.append(o)}root.append(filter);let list=el('div');root.append(list);let render=()=>{list.replaceChildren();let marks=S.marks.filter(a=>filter.value==='all'||a.type===filter.value).sort((a,b)=>a.page-b.page||a.created-b.created);if(!marks.length)list.append(el('p','empty','Leave a ribbon, select a passage, or jot down a thought. Your marks will appear here.'));for(let a of marks){let c=el('div','sidecard'),b=el('button','open',a.comment||a.text||(a.type==='shape'?a.shape:null)||({ink:'Hand-drawn ink',bookmark:'Reading ribbon'}[a.type]||a.type));b.onclick=()=>jumpMark(a);c.append(b,el('small','',a.type.toUpperCase()+' · PAGE '+a.page));let acts=el('div','actions');let style=el('button','','Style');style.onclick=()=>editStyle(a);acts.append(style);if(a.type==='note'||a.type==='highlight'){let edit=el('button','',a.type==='highlight'?'Edit comment':'Edit');edit.onclick=()=>a.type==='highlight'?editHighlightComment(a):editNote(a);acts.append(edit)}let del=el('button','danger','Delete');del.onclick=()=>{checkpoint();S.marks=S.marks.filter(x=>x.id!==a.id);changed()};acts.append(del);c.append(acts);list.append(c)}};filter.onchange=render;render()}else if(tab==='outline'){root.append(el('div','eyebrow','Table of contents'));if(!S.outline.length)root.append(el('p','empty','This PDF has no embedded outline. Use the page number above or search for a passage.'));function walk(items,depth=0){for(let item of items){let b=el('button','result',item.title);b.style.paddingLeft=8+depth*12+'px';b.onclick=()=>item.dest?PAPERWORK.gotoDest(item.dest):toast('This outline item has no internal page destination.');root.append(b);walk(item.items||[],depth+1)}}walk(S.outline)}else{let box=el('form','searchbox'),input=el('input');input.placeholder='Find in this document';input.type='search';input.setAttribute('aria-label','Search document text');let b=el('button','primary','Find');box.append(input,b);root.append(box);let results=el('div');results.id='searchResults';root.append(results);box.onsubmit=e=>{e.preventDefault();search(input.value,results)};input.focus()}}
 function jumpMark(a){if(S.prefs.mode==='text'){setReadingMode('pdf').then(()=>jumpMark(a));return}let p=S.pages[a.page-1];if(!p)return;let pt=a.point||a.points?.[0]||a.quads?.[0]?.[0];go(a.page,pt?p.viewport.convertToViewportPoint(...pt)[1]/p.viewport.height:0)}
-async function search(query,root){if(!S.pdf)return;query=query.trim().toLocaleLowerCase();scanReading.noteSearch(query,root);let token=++S.searchToken;root.replaceChildren();if(!query)return;let count=0,missing=0,firstMissing=0;status('Searching…');for(let p of S.pages){if(token!==S.searchToken)return;let text=p.text||await (p.proxy||await S.pdf.getPage(p.n)).getTextContent();let recognized=null;if(!await scanReading.usableText(p,text)){recognized=await cachedOcr(p,S.id);if(!recognized){missing++;if(!firstMissing)firstMissing=p.n}}if(token!==S.searchToken)return;let items=recognized?recognized.words.map(w=>({str:w.text})):text.items.filter(x=>typeof x.str==='string'),joined=items.map(x=>x.str).join(' '),lower=joined.toLocaleLowerCase();let at=-1;while((at=lower.indexOf(query,at+1))!==-1){if(count++>=500)break;let start=0,indices=[];items.forEach((it,i)=>{if(start+it.str.length>at&&start<at+query.length)indices.push(i);start+=it.str.length+1});let b=el('button','result','Page '+p.n+' · …'+joined.slice(Math.max(0,at-35),at+query.length+65)+'…');b.onclick=async()=>{if(S.prefs.mode==='text')await setReadingMode('pdf');S.hit={page:p.n,indices,boxes:recognized?indices.map(i=>recognized.words[i]):null,scroll:true};go(p.n);if(p.rendered)markSearch(p)};root.append(b)}if(count>=500)break;if(p.n%10===0){status('Searching page '+p.n+' of '+S.pages.length+'…');await new Promise(r=>setTimeout(r,0))}}if(token!==S.searchToken)return;let summary=el('p','empty',(count?count+(count>=500?'+':'')+' matches':'No matches.')+(missing?' · '+missing+' scanned page(s) still need recognition.':''));root.prepend(summary);if(firstMissing){scanReading.addAction(root,'Recognize page '+firstMissing+' for search','search',firstMissing);scanReading.addBook(root,firstMissing)}status('Search complete.')}
+async function search(query,root){if(!S.pdf)return;query=query.trim().toLocaleLowerCase();scanReading.noteSearch(query,root);let token=++S.searchToken;root.replaceChildren();if(!query)return;let count=0,missing=0,firstMissing=0;status('Searching…');for(let p of S.pages){if(token!==S.searchToken)return;let text=p.text||await (p.searchText??=(p.proxy?Promise.resolve(p.proxy):S.pdf.getPage(p.n)).then(proxy=>proxy.getTextContent()));let recognized=null;if(!await scanReading.usableText(p,text)){recognized=await cachedOcr(p,S.id);if(!recognized){missing++;if(!firstMissing)firstMissing=p.n}}if(token!==S.searchToken)return;let items=recognized?recognized.words.map(w=>({str:w.text})):text.items.filter(x=>typeof x.str==='string'),joined=items.map(x=>x.str).join(' '),lower=joined.toLocaleLowerCase();let at=-1;while((at=lower.indexOf(query,at+1))!==-1){if(++count>500)continue;let start=0,indices=[];items.forEach((it,i)=>{if(start+it.str.length>at&&start<at+query.length)indices.push(i);start+=it.str.length+1});let b=el('button','result','Page '+p.n+' · …'+joined.slice(Math.max(0,at-35),at+query.length+65)+'…');b.onclick=async()=>{if(S.prefs.mode==='text')await setReadingMode('pdf');S.hit={page:p.n,indices,boxes:recognized?indices.map(i=>recognized.words[i]):null,scroll:true};go(p.n);if(p.rendered)markSearch(p)};root.append(b)}if(p.n%10===0){status('Searching page '+p.n+' of '+S.pages.length+'…');await new Promise(r=>setTimeout(r,0))}}if(token!==S.searchToken)return;let summary=el('p','empty',(count?count+' matches'+(count>500?' · Showing the first 500':''):missing?'Searching this document…':'No matches.')+(missing?' · '+(S.pages.length-missing)+' of '+S.pages.length+' pages searchable.':''));root.prepend(summary);if(firstMissing)scanReading.searchProgress(root,firstMissing);status(missing?'Searching scanned pages…':'Search complete.')}
 function markSearch(p){paintOcrHit(p);p.el.querySelectorAll('.searchHit').forEach(e=>e.classList.remove('searchHit'));if(S.hit?.page!==p.n)return;let spans=p.textLayer?.textDivs||[];for(let i of S.hit.indices)spans[i]?.classList.add('searchHit');if(S.hit.scroll){let target=spans[S.hit.indices[0]];if(target){let r=document.querySelector("#reader");r.scrollTop+=target.getBoundingClientRect().top-r.getBoundingClientRect().top-r.clientHeight/3;S.hit.scroll=false}}}
 function download(data,type,name){let url=URL.createObjectURL(new Blob([data],{type})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)}
 function exportJSON(){if(!S.pdf)return toast('Open a document first.');download(JSON.stringify({format:'free-df-reader',version:2,document:{sha256:S.id,name:S.name,pages:S.pdf.numPages},marks:S.marks,reading:reading(),exported:new Date().toISOString()},null,2),'application/json',S.name.replace(/\.pdf$/i,'')+'.marks.json');toast('Backup exported. Keep it alongside your PDF.')}
@@ -1520,6 +1568,7 @@ const scanReading=(()=>{
   for(const type of ['wheel','touchstart','pointerdown'])$('#reader').addEventListener(type,releaseFocus,{passive:true});
   $('#reader').addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(e.key))releaseFocus()});
   function endBook(){
+    state.cancelledSearch=state.search?{id:S.id,query:state.search.query}:null;
     state.book=null;
     if(state.job?.bookPage)state.job.controller.abort();
     if(ocr.busy?.bookPage)ocr.busy.controller.abort();
@@ -1544,7 +1593,29 @@ const scanReading=(()=>{
     choose('book',n);
     if(state.search?.root.isConnected)search(state.search.query,state.search.root);
   }
-  function addBook(parent,n){return action(parent,processingBook()?'Stop book recognition':'Recognize remaining pages',()=>requestBook(n))}
+  function searchProgress(parent,n){
+    const cancelled=state.cancelledSearch?.id===S.id&&state.cancelledSearch.query===state.search?.query;
+    if(!cancelled&&!processingBook()&&!state.localError&&!state.fault){
+      state.book={id:S.id,next:n};
+      if(ocr.host)scheduleOcr();
+      else if(!state.installing){state.localDocument=S.id;state.paused=null;hasPack().then(installed=>{if(state.book?.id!==S.id)return;if(installed)schedule();else install()})}
+    }
+    const active=processingBook()&&!state.localError&&!state.fault;
+    if(!active){const progress=parent.querySelector('.empty');if(progress)progress.textContent=progress.textContent.replace('Searching this document…','Search paused.');if(state.localError||state.fault)parent.append(el('p','empty',state.localError||state.fault))}
+    return action(parent,active?'Stop book recognition':'Resume book recognition',()=>{
+      if(active){endBook();return}
+      state.cancelledSearch=null;state.localError=null;state.fault=null;state.book=null;
+      if(state.search)search(state.search.query,parent);
+    });
+  }
+  async function fallback(){
+    const doc=S.id;
+    const installed=await hasPack();
+    if(doc!==S.id)return false;
+    if(!installed){if(processingBook())endBook();return false}
+    state.paused=null;state.localDocument=S.id;state.phoneNote='';
+    toast('Phone unavailable. Continuing on this device.');schedule();return true;
+  }
   async function chooserText(){
     const present=await hasPack();
     $('#scanExport').hidden=!present;
@@ -1559,12 +1630,29 @@ const scanReading=(()=>{
     cachedOcr(page,S.id).then(async result=>{
       if(!state.intent || state.intent.id!==S.id || state.intent.n!==n)return;
       if(result){await completeIntent(page,result);return}
-      if(method==='phone'&&!ocr.host&&state.service){const origin=state.service;state.paused=S.id;state.job?.controller.abort();phoneMessage('Connecting to your phone…');if(intent!=='book')go(n);await enablePhoneForScan(origin,S.id);return}
-      if(ocr.host){if(intent!=='book')go(n);scheduleOcr();return}
+      if(method==='phone'&&!ocr.host&&state.service){const origin=state.service;state.paused=S.id;state.job?.controller.abort();phoneMessage('Connecting to your phone…');if(intent==='selection')focus(n);else if(intent!=='book')go(n);await enablePhoneForScan(origin,S.id);return}
+      if(ocr.host){if(intent==='selection')focus(n);else if(intent!=='book')go(n);scheduleOcr();return}
       remember('local');
-      if(await hasPack()){state.paused=null;if(intent!=='book')go(n);schedule();return}
+      if(await hasPack()){state.paused=null;if(intent==='selection')focus(n);else if(intent!=='book')go(n);schedule();return}
       await install();
     }).catch(error=>toast(error.message));
+  }
+  async function recognizeForSelection(page){
+    const doc=S.id;
+    let result=await cachedOcr(page,doc);
+    if(result)return result;
+    choose('selection',page.n);
+    const intent=state.intent;
+    while(S.id===doc&&state.intent===intent&&S.pdf){
+      await new Promise(resolve=>setTimeout(resolve,200));
+      result=await cachedOcr(page,doc);
+      if(result)return result;
+      if(state.localError||state.fault)throw Error(state.localError||state.fault);
+      if(document.hidden||target()!==page.n)break;
+    }
+    result=await cachedOcr(page,doc);
+    if(result)return result;
+    throw Error('Page selection cancelled.');
   }
   function addAction(parent,label,intent,n){
     const button=action(parent,label,()=>choose(intent,n));button.classList.add('scan-action');return button;
@@ -1612,9 +1700,9 @@ const scanReading=(()=>{
       state.paused=null;
       if(ocr.host)stopOcr('Online sharing is off. Recognition runs on this device.');
       if(dialog.open)dialog.close();
-      if(state.intent?.id===S.id&&state.intent.action!=='book')go(state.intent.n);
+      if(state.intent?.id===S.id){if(state.intent.action==='selection')focus(state.intent.n);else if(state.intent.action!=='book')go(state.intent.n);}
       schedule();
-    }catch(error){if(!controller.signal.aborted){state.localError=error instanceof TypeError?'English could not be downloaded. Check the connection and retry.':error.message;installStatus(state.localError);if(!dialog.open)toast(state.localError)}}
+    }catch(error){if(!controller.signal.aborted){state.localError=error instanceof TypeError?'English could not be downloaded. Check the connection and retry.':error.message;installStatus(state.localError);if(!dialog.open)toast(state.localError);if(processingBook())endBook()}}
     finally{state.installing=false;state.installAbort=null;$('#scanInstall').disabled=$('#scanImport').disabled=false;schedule()}
   }
   $('#scanInstall').onclick=()=>install();
@@ -1754,11 +1842,12 @@ const scanReading=(()=>{
     const remembered=page.scanHasText?null:await cachedOcr(page,docId);
     const installed=await hasPack();
     if(!valid())return;
+    const local=preference.method==='local'||state.localDocument===docId;
     if(!page.scanHasText&&!remembered)discover();
     if(page.scanHasText)bar.hidden=true;
     else if(remembered)notice(remembered.words.length?'Page '+anchor+' · Text ready':'No readable words found on page '+anchor,true,false,!remembered.words.length);
-    else notice((ocr.host?'Recognizing page '+anchor+' online…':(!installed||preference.method==='phone')?'Page '+anchor+' is a scan':state.paused===docId?(state.fault||'Offline recognition paused'):'Reading page '+anchor+' on this device…'),false,Boolean(ocr.host)||(installed&&preference.method==='local'&&state.paused!==docId));
-    if(state.job || !installed || ocr.host || state.paused===docId || preference.method==='phone')return;
+    else notice((ocr.host?'Recognizing page '+anchor+' online…':(!installed||!local)?'Page '+anchor+' is a scan':state.paused===docId?(state.fault||'Offline recognition paused'):'Reading page '+anchor+' on this device…'),false,Boolean(ocr.host)||(installed&&local&&state.paused!==docId));
+    if(state.job || !installed || ocr.host || state.paused===docId || !local)return;
     const job={anchor,doc,controller:new AbortController()};state.job=job;
     try{
       for(const n of batch(anchor)){
@@ -1795,7 +1884,7 @@ const scanReading=(()=>{
   }
   document.addEventListener('visibilitychange',schedule);
   window.addEventListener('pagehide',()=>{clearTimeout(state.timer);state.job?.controller.abort()});
-  return {rememberPhone,phoneMessage,target,focus,schedule,native,usableText,finished,noteSearch,addAction,addBook,batch,visit,processingBook};
+  return {requestBook,endBook,bookFault:()=>state.localError||state.fault||(!ocr.host&&state.phoneNote),recognizeForSelection,rememberPhone,phoneMessage,target,focus,schedule,native,usableText,finished,noteSearch,addAction,searchProgress,fallback,batch,visit,processingBook};
 })();
 
 
@@ -1846,6 +1935,221 @@ function scanOrderColumns(items,width,normal){
   flush();append(span);
   return result;
 }
+
+/* Replay the first selection on a scanned page once OCR supplies word boxes. */
+const scanGestures = (() => {
+  let active;
+  function cancel() {
+    if (active) clearTimeout(active.timer);
+    active = null;
+  }
+  function point(event, page) {
+    const rect = page.el.getBoundingClientRect();
+    return [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height];
+  }
+  function nearest(words, page, pos) {
+    const rect = page.el.getBoundingClientRect();
+    const x = rect.left + pos[0] * rect.width, y = rect.top + pos[1] * rect.height;
+    let best = null, distance = Infinity;
+    for (const word of words) {
+      const box = word.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const dx = Math.max(0, box.left - x, x - box.right);
+      const dy = Math.max(0, box.top - y, y - box.bottom);
+      const score = dx * dx + 4 * dy * dy;
+      if (score < distance && dx <= box.height && dy <= box.height / 2) {
+        best = word; distance = score;
+      }
+    }
+    return best;
+  }
+  function replay(g) {
+    if (active !== g || !g.ready || !g.ended || !g.page.el.isConnected || S.tool !== g.tool) return;
+    const words = [...g.page.el.querySelectorAll('.scanSelection span')];
+    const first = nearest(words,g.page,g.start), last = nearest(words,g.page,g.end);
+    cancel();
+    if (!first || !last) return;
+    const forward = first === last || Boolean(first.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const selection = getSelection();
+    selection.setBaseAndExtent(first.firstChild,forward ? 0 : first.firstChild.length,
+                               last.firstChild,forward ? last.firstChild.length : 0);
+    if (g.tool !== 'select') captureSelection(g.tool);
+  }
+  async function recognize(g) {
+    if (g.started || active !== g) return;
+    g.started = true;
+    try {
+      await scanReading.recognizeForSelection(g.page);
+      if (active !== g) return;
+      await paintScanSelection(g.page);
+      g.ready = true;
+      replay(g);
+    } catch { if (active === g) cancel(); }
+  }
+  document.addEventListener('pointerdown',cancel,true);
+  document.addEventListener('scroll',e=>{
+    if(active && (e.target===document || e.target.contains?.(active.page.el)))cancel();
+  },true);
+  document.addEventListener('pointermove',e=>{
+    const g = active;
+    if (!g || e.pointerId !== g.id || g.ended) return;
+    const moved = Math.hypot(e.clientX-g.x,e.clientY-g.y);
+    if (g.touch && !g.started && moved > 9) {cancel();return;}
+    g.end = point(e,g.page);
+    if (!g.touch && moved >= 4) recognize(g);
+  },true);
+  document.addEventListener('pointercancel',e=>{if(active?.id===e.pointerId)cancel();},true);
+  document.addEventListener('pointerup',e=>{
+    const g=active;
+    if (!g || e.pointerId!==g.id) return;
+    clearTimeout(g.timer);
+    if (!g.started && !g.touch && Math.hypot(e.clientX-g.x,e.clientY-g.y)>=4) recognize(g);
+    if (!g.started) {cancel();return;}
+    g.end=point(e,g.page);g.ended=true;replay(g);
+  },true);
+  function bind(page) {
+    page.el.addEventListener('contextmenu',e=>{if(active?.page===page && active.touch && active.started)e.preventDefault();});
+    page.el.addEventListener('pointerdown',e=>{
+      if (!e.isPrimary || e.button!==0 || !['select','highlight','underline'].includes(S.tool) ||
+          page.scanHasText===true || page.el.querySelector('.scanSelection') ||
+          e.target.closest('a,button,input,select,textarea,[contenteditable=true],.textLayer span')) return;
+      const start=point(e,page);
+      const g={page,start,end:start,id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType==='touch',tool:S.tool};
+      active=g;
+      if(g.touch)g.timer=setTimeout(()=>recognize(g),450);
+    });
+  }
+  return {bind};
+})();
+
+// Type 3 glyphs have an advance but paint nothing. ToUnicode gives every
+// character an explicit mapping, including scripts absent from standard PDF fonts.
+function addSearchText(doc,lib,page,viewport,words) {
+  const usable=words.filter(w=>typeof w.text==='string' && w.text.trim() &&
+    [w.x,w.y,w.width,w.height].every(Number.isFinite) && w.width>0 && w.height>0);
+  if(!usable.length)return 0;
+  const chars=[...new Set(usable.flatMap(w=>[...w.text]))];
+  const ctx=doc.context, codes=new Map(), fonts=[];
+  const glyph=ctx.register(ctx.flateStream('1000 0 d0\n'));
+  const hex=n=>n.toString(16).padStart(2,'0');
+  for(let start=0;start<chars.length;start+=255){
+    const group=chars.slice(start,start+255),differences=[1],charProcs={},lines=[];
+    group.forEach((ch,i)=>{
+      const code=i+1,id='g'+code;
+      codes.set(ch,{font:fonts.length,code});differences.push(id);charProcs[id]=glyph;
+      const utf16=Array.from({length:ch.length},(_,j)=>ch.charCodeAt(j).toString(16).padStart(4,'0')).join('');
+      lines.push('<'+hex(code)+'> <'+utf16+'>');
+    });
+    const cmap=['/CIDInit /ProcSet findresource begin','12 dict begin','begincmap',
+      '/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def',
+      '/CMapName /FreeDFUnicode def','/CMapType 2 def','1 begincodespacerange','<01> <ff>','endcodespacerange'];
+    for(let i=0;i<lines.length;i+=100){
+      const part=lines.slice(i,i+100);cmap.push(part.length+' beginbfchar',...part,'endbfchar');
+    }
+    cmap.push('endcmap','CMapName currentdict /CMap defineresource pop','end','end');
+    const font=ctx.register(ctx.obj({Type:'Font',Subtype:'Type3',FontBBox:[0,-200,1000,800],
+      FontMatrix:[.001,0,0,.001,0,0],CharProcs:charProcs,Encoding:{Type:'Encoding',Differences:differences},
+      FirstChar:1,LastChar:group.length,Widths:group.map(()=>1000),Resources:{},ToUnicode:ctx.register(ctx.flateStream(cmap.join('\n')))}));
+    fonts.push(page.node.newFontDictionary('FreeDFText',font));
+  }
+  const op=lib,ops=[op.pushGraphicsState(),op.beginText(),op.setTextRenderingMode(3)];
+  for(const word of usable){
+    const letters=[...word.text],x=word.x*viewport.width,y=(word.y+word.height*.8)*viewport.height;
+    const a=viewport.convertToPdfPoint(x,y);
+    const b=viewport.convertToPdfPoint(x+word.width*viewport.width/letters.length,y);
+    const c=viewport.convertToPdfPoint(x,y-word.height*viewport.height);
+    ops.push(op.setTextMatrix(b[0]-a[0],b[1]-a[1],c[0]-a[0],c[1]-a[1],a[0],a[1]));
+    let last=-1,encoded='';
+    const flush=()=>{if(encoded)ops.push(op.showText(lib.PDFHexString.of(encoded)));encoded=''};
+    for(const letter of letters){
+      const {font,code}=codes.get(letter);
+      if(font!==last){flush();ops.push(op.setFontAndSize(fonts[font],1));last=font}
+      encoded+=hex(code);
+    }
+    flush();
+  }
+  ops.push(op.endText(),op.popGraphicsState());
+  for(let i=0;i<ops.length;i+=2000)page.pushOperators(...ops.slice(i,i+2000));
+  page.node.set(lib.PDFName.of('FreeDFSearchText'),lib.PDFBool.True);
+  return usable.length;
+}
+
+// Some scans already have a short digital header. Compare both text and
+// position so another occurrence elsewhere on the page stays searchable.
+function omitExistingSearchWords(words,content,v){
+  const boxes=[];
+  for(const item of content.items){
+    if(!item.str?.trim() || !item.transform || !item.width)continue;
+    const t=item.transform, p=v.convertToViewportPoint(t[4],t[5]), h=Math.hypot(t[2],t[3]);
+    const axis=Math.hypot(t[0],t[1])||1;
+    const q=v.convertToViewportPoint(t[4]+item.width*t[0]/axis,t[5]+item.width*t[1]/axis);
+    for(const match of item.str.matchAll(/\S+/gu)){
+      const r=(match.index+match[0].length/2)/item.str.length;
+      boxes.push({text:match[0],x:p[0]+(q[0]-p[0])*r,y:p[1]+(q[1]-p[1])*r,h});
+    }
+  }
+  return words.filter(w=>!boxes.some(b=>b.text===w.text && Math.abs(b.x-(w.x+w.width/2)*v.width)<=Math.max(2,w.width*v.width*.65) && Math.abs(b.y-(w.y+w.height*.8)*v.height)<=Math.max(3,b.h,w.height*v.height)));
+}
+
+if(typeof module!=='undefined'&&module.exports)module.exports={addSearchText,omitExistingSearchWords};
+if(typeof document!=='undefined'){
+  const saveSearchButton=$('#exportSearchPdf'),dialog=$('#searchPdfDialog'),label=$('#searchPdfProgress');
+  let controller=null;
+  $('#cancelSearchPdf').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>controller?.abort());
+  saveSearchButton.onclick=async()=>{
+    if(!S.pdf)return toast('Open a PDF first.');
+    if(controller)return;
+    const run=new AbortController();controller=run;
+    const pdf=S.pdf,name=S.name,docId=S.id,pages=S.pages.slice();
+    let ownBook=false;
+    const check=()=>{run.signal.throwIfAborted();if(S.pdf!==pdf)throw Error('The open PDF changed.')};
+    $('#menuDialog').close();dialog.showModal();
+    try{
+      label.textContent='Checking the document…';
+      const doc=await PAPERWORK.document(),output=doc.getPages();
+      const pending=[];
+      let totalWords=0,blank=0;
+      for(const p of pages){
+        check();label.textContent='Checking page '+p.n+' of '+pages.length+'…';
+        if(output[p.n-1].node.get(PDFLib.PDFName.of('FreeDFSearchText'))===PDFLib.PDFBool.True)continue;
+        p.proxy??=await pdf.getPage(p.n);
+        const content=p.text||await p.proxy.getTextContent();
+        if(!await scanReading.usableText(p,content))pending.push({p,content});
+        if(p.n%8===0)await new Promise(r=>setTimeout(r,0));
+      }
+      for(const [i,{p,content}] of pending.entries()){
+        check();
+        let result=await cachedOcr(p,docId);
+        if(!result){
+          if(!scanReading.processingBook()){
+            ownBook=true;scanReading.requestBook(p.n);
+          }
+          while(!result){
+            check();
+            const fault=scanReading.bookFault();
+            if(fault)throw Error(fault);
+            label.textContent='Recognizing scanned page '+p.n+' of '+pages.length+' · '+i+' of '+pending.length+' scan pages processed.';
+            await new Promise(r=>setTimeout(r,400));check();
+            result=await cachedOcr(p,docId);
+            if(!result&&!scanReading.processingBook())throw Error('Recognition stopped before page '+p.n+'. Completed pages are saved for the next export.');
+          }
+        }
+        const v=p.proxy.getViewport({scale:1});
+        totalWords+=addSearchText(doc,PDFLib,output[p.n-1],v,omitExistingSearchWords(result.words,content,v));
+        if(!result.words.length)blank++;
+        label.textContent='Prepared scanned page '+(i+1)+' of '+pending.length+'…';
+        await new Promise(r=>setTimeout(r,0));
+      }
+      check();label.textContent='Saving searchable PDF…';
+      const bytes=await doc.save({updateFieldAppearances:false});check();
+      download(bytes,'application/pdf',name.replace(/\.pdf$/i,'')+'-searchable.pdf');
+      toast('Searchable PDF saved. '+totalWords+' recognized words added.'+(blank?' '+blank+' page(s) had no readable words.':''));
+    }catch(error){if(!run.signal.aborted)toast(error.message)}
+    finally{if(ownBook&&S.pdf===pdf&&scanReading.processingBook())scanReading.endBook();controller=null;if(dialog.open)dialog.close()}
+  };
+}
+
 
 </script></body></html>
 

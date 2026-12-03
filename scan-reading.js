@@ -93,6 +93,7 @@ const scanReading=(()=>{
   for(const type of ['wheel','touchstart','pointerdown'])$('#reader').addEventListener(type,releaseFocus,{passive:true});
   $('#reader').addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(e.key))releaseFocus()});
   function endBook(){
+    state.cancelledSearch=state.search?{id:S.id,query:state.search.query}:null;
     state.book=null;
     if(state.job?.bookPage)state.job.controller.abort();
     if(ocr.busy?.bookPage)ocr.busy.controller.abort();
@@ -117,7 +118,29 @@ const scanReading=(()=>{
     choose('book',n);
     if(state.search?.root.isConnected)search(state.search.query,state.search.root);
   }
-  function addBook(parent,n){return action(parent,processingBook()?'Stop book recognition':'Recognize remaining pages',()=>requestBook(n))}
+  function searchProgress(parent,n){
+    const cancelled=state.cancelledSearch?.id===S.id&&state.cancelledSearch.query===state.search?.query;
+    if(!cancelled&&!processingBook()&&!state.localError&&!state.fault){
+      state.book={id:S.id,next:n};
+      if(ocr.host)scheduleOcr();
+      else if(!state.installing){state.localDocument=S.id;state.paused=null;hasPack().then(installed=>{if(state.book?.id!==S.id)return;if(installed)schedule();else install()})}
+    }
+    const active=processingBook()&&!state.localError&&!state.fault;
+    if(!active){const progress=parent.querySelector('.empty');if(progress)progress.textContent=progress.textContent.replace('Searching this document…','Search paused.');if(state.localError||state.fault)parent.append(el('p','empty',state.localError||state.fault))}
+    return action(parent,active?'Stop book recognition':'Resume book recognition',()=>{
+      if(active){endBook();return}
+      state.cancelledSearch=null;state.localError=null;state.fault=null;state.book=null;
+      if(state.search)search(state.search.query,parent);
+    });
+  }
+  async function fallback(){
+    const doc=S.id;
+    const installed=await hasPack();
+    if(doc!==S.id)return false;
+    if(!installed){if(processingBook())endBook();return false}
+    state.paused=null;state.localDocument=S.id;state.phoneNote='';
+    toast('Phone unavailable. Continuing on this device.');schedule();return true;
+  }
   async function chooserText(){
     const present=await hasPack();
     $('#scanExport').hidden=!present;
@@ -132,12 +155,29 @@ const scanReading=(()=>{
     cachedOcr(page,S.id).then(async result=>{
       if(!state.intent || state.intent.id!==S.id || state.intent.n!==n)return;
       if(result){await completeIntent(page,result);return}
-      if(method==='phone'&&!ocr.host&&state.service){const origin=state.service;state.paused=S.id;state.job?.controller.abort();phoneMessage('Connecting to your phone…');if(intent!=='book')go(n);await enablePhoneForScan(origin,S.id);return}
-      if(ocr.host){if(intent!=='book')go(n);scheduleOcr();return}
+      if(method==='phone'&&!ocr.host&&state.service){const origin=state.service;state.paused=S.id;state.job?.controller.abort();phoneMessage('Connecting to your phone…');if(intent==='selection')focus(n);else if(intent!=='book')go(n);await enablePhoneForScan(origin,S.id);return}
+      if(ocr.host){if(intent==='selection')focus(n);else if(intent!=='book')go(n);scheduleOcr();return}
       remember('local');
-      if(await hasPack()){state.paused=null;if(intent!=='book')go(n);schedule();return}
+      if(await hasPack()){state.paused=null;if(intent==='selection')focus(n);else if(intent!=='book')go(n);schedule();return}
       await install();
     }).catch(error=>toast(error.message));
+  }
+  async function recognizeForSelection(page){
+    const doc=S.id;
+    let result=await cachedOcr(page,doc);
+    if(result)return result;
+    choose('selection',page.n);
+    const intent=state.intent;
+    while(S.id===doc&&state.intent===intent&&S.pdf){
+      await new Promise(resolve=>setTimeout(resolve,200));
+      result=await cachedOcr(page,doc);
+      if(result)return result;
+      if(state.localError||state.fault)throw Error(state.localError||state.fault);
+      if(document.hidden||target()!==page.n)break;
+    }
+    result=await cachedOcr(page,doc);
+    if(result)return result;
+    throw Error('Page selection cancelled.');
   }
   function addAction(parent,label,intent,n){
     const button=action(parent,label,()=>choose(intent,n));button.classList.add('scan-action');return button;
@@ -185,9 +225,9 @@ const scanReading=(()=>{
       state.paused=null;
       if(ocr.host)stopOcr('Online sharing is off. Recognition runs on this device.');
       if(dialog.open)dialog.close();
-      if(state.intent?.id===S.id&&state.intent.action!=='book')go(state.intent.n);
+      if(state.intent?.id===S.id){if(state.intent.action==='selection')focus(state.intent.n);else if(state.intent.action!=='book')go(state.intent.n);}
       schedule();
-    }catch(error){if(!controller.signal.aborted){state.localError=error instanceof TypeError?'English could not be downloaded. Check the connection and retry.':error.message;installStatus(state.localError);if(!dialog.open)toast(state.localError)}}
+    }catch(error){if(!controller.signal.aborted){state.localError=error instanceof TypeError?'English could not be downloaded. Check the connection and retry.':error.message;installStatus(state.localError);if(!dialog.open)toast(state.localError);if(processingBook())endBook()}}
     finally{state.installing=false;state.installAbort=null;$('#scanInstall').disabled=$('#scanImport').disabled=false;schedule()}
   }
   $('#scanInstall').onclick=()=>install();
@@ -327,11 +367,12 @@ const scanReading=(()=>{
     const remembered=page.scanHasText?null:await cachedOcr(page,docId);
     const installed=await hasPack();
     if(!valid())return;
+    const local=preference.method==='local'||state.localDocument===docId;
     if(!page.scanHasText&&!remembered)discover();
     if(page.scanHasText)bar.hidden=true;
     else if(remembered)notice(remembered.words.length?'Page '+anchor+' · Text ready':'No readable words found on page '+anchor,true,false,!remembered.words.length);
-    else notice((ocr.host?'Recognizing page '+anchor+' online…':(!installed||preference.method==='phone')?'Page '+anchor+' is a scan':state.paused===docId?(state.fault||'Offline recognition paused'):'Reading page '+anchor+' on this device…'),false,Boolean(ocr.host)||(installed&&preference.method==='local'&&state.paused!==docId));
-    if(state.job || !installed || ocr.host || state.paused===docId || preference.method==='phone')return;
+    else notice((ocr.host?'Recognizing page '+anchor+' online…':(!installed||!local)?'Page '+anchor+' is a scan':state.paused===docId?(state.fault||'Offline recognition paused'):'Reading page '+anchor+' on this device…'),false,Boolean(ocr.host)||(installed&&local&&state.paused!==docId));
+    if(state.job || !installed || ocr.host || state.paused===docId || !local)return;
     const job={anchor,doc,controller:new AbortController()};state.job=job;
     try{
       for(const n of batch(anchor)){
@@ -368,7 +409,7 @@ const scanReading=(()=>{
   }
   document.addEventListener('visibilitychange',schedule);
   window.addEventListener('pagehide',()=>{clearTimeout(state.timer);state.job?.controller.abort()});
-  return {rememberPhone,phoneMessage,target,focus,schedule,native,usableText,finished,noteSearch,addAction,addBook,batch,visit,processingBook};
+  return {requestBook,endBook,bookFault:()=>state.localError||state.fault||(!ocr.host&&state.phoneNote),recognizeForSelection,rememberPhone,phoneMessage,target,focus,schedule,native,usableText,finished,noteSearch,addAction,searchProgress,fallback,batch,visit,processingBook};
 })();
 
 

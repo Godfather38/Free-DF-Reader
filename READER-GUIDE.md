@@ -4,9 +4,13 @@
 
 ## Read a scan
 
-Page 1 is a picture of a printed notice. To copy a passage directly from the original, choose **Select text on page**, drag over the words, and use **Copy**. Recognized pages keep their selectable text when you reopen them on this device. Tap **Read scanned text**. The reader downloads English the first time (about 6.7 MiB) and reads the page in the same step. The page opens as readable text. Increase the type size with **Aa**, use **Copy page text**, or choose **Find in book** and search for **greenhouse**. For a longer book, search can recognize the remaining scanned pages while the reader stays open. Finished pages are saved on this device.
+Page 1 is a scan. In **Original PDF**, drag across the words you want, or touch and hold a word on a phone. The first selection starts recognition. Choose **Copy**, **Highlight**, or **Add note**. Try copying “greenhouse to sort” and pasting it into a message.
 
-Local recognition runs on your device after setup, including offline. When the phone is available, choose **Send scanned pages to phone** and sign in with your reader account the first time. The reader finds the phone for you. If you own the phone, sign in once with your owner keyfile. That same sign-in covers reading scans and remote controls. Your browser remembers it across restarts. Guests use their named reader account. In either mode you can return to the original page.
+For larger type, tap **Read scanned text**. The reader downloads English the first time (about 6.7 MiB). Use **Find in book** to search for **greenhouse**. Results appear as pages are read. Leave the reader open to finish a long search. Completed pages stay on this device.
+
+Choose **Save searchable PDF** to share a PDF that looks like the original and has text people can select and search in other readers.
+
+Local recognition runs on your device after setup, including offline. When the phone is available, choose **Send scanned pages to phone** and sign in with your reader account the first time. The reader finds the phone for you. If you own the phone, sign in once with your owner keyfile. That same sign-in covers reading scans and remote controls. Your browser remembers it across restarts. Guests use their named reader account. If the phone disconnects and English is already installed, the reader continues on this device. Completed pages stay available.
 
 ## Share comments
 
