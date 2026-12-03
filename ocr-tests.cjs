@@ -203,8 +203,9 @@ async function main(){
     assert.deepEqual(sent,['visible','prefetch']);
     assert(requests.every(r=>r.authenticated&&r.path==='/ocr'&&r.reader));
     await find();
-    assert.match(await page.locator('#searchResults .empty').textContent(),/2 matches.*3 scanned/);
-    await page.locator('#searchResults button').first().click();
+    assert.match(await page.locator('#searchResults .empty').textContent(),/2 matches.*3 of 6 pages searchable/);
+    await page.locator('#searchResults').getByRole('button',{name:'Stop book recognition'}).click();
+    await page.locator('#searchResults .result').first().click();
     await page.locator('.ocr-match').first().waitFor();
     if(live){const box=await page.locator('.ocr-match').first().evaluate(node=>({x:parseFloat(node.style.left),y:parseFloat(node.style.top),w:parseFloat(node.style.width)}));assert(box.x<6 && box.y<10 && box.w>4,'Recognized box should cover the fixture heading')}
     await page.click('#readingSettings');
@@ -214,7 +215,8 @@ async function main(){
     await browser.close();
     await openBrowser();
     await open();
-    await find();
+    await page.click('#readingSettings');await page.selectOption('#readingMode','text');await page.locator('#readingDialog .primary').click();
+    await page.waitForFunction(()=>document.querySelector('.flow-page[data-page="1"]')?.textContent.includes('Lantern'));
     assert.equal(sent.length,2,'No network needed for saved OCR after reopening');
     await page.fill('#pageNumber','5');await page.locator('#pageNumber').press('Enter');
     const quick=page.locator('.scan-reading-bar').getByRole('button',{name:'Send scanned pages to phone & read',exact:true});await quick.waitFor();

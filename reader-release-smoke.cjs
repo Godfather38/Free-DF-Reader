@@ -33,12 +33,24 @@ async function main(){
   await scan.getByRole('button',{name:'Select text on page'}).tap();
   const word=page.locator('.scanSelection span').filter({hasText:/^greenhouse[.,]?$/i}).first();
   await word.scrollIntoViewIfNeeded();
-  const bounds=await word.boundingBox();
-  await page.mouse.move(bounds.x+1,bounds.y+bounds.height/2);
-  await page.mouse.down();
-  await page.mouse.move(bounds.x+bounds.width-1,bounds.y+bounds.height/2,{steps:12});
-  await page.mouse.up();
-  assert.match(await page.evaluate(()=>getSelection().toString()),/greenhouse/i);
+  async function dragCharacters(from,to){
+    // Measure the actual first/last caret in the transformed OCR span.
+    const points=await word.evaluate((span,[from,to])=>{
+      const text=span.firstChild;
+      const point=i=>{const r=document.createRange();r.setStart(text,i);r.collapse(true);const b=r.getBoundingClientRect();
+        const x=b.left+(i===text.length?-0.35:0.35),y=b.top+b.height/2;
+        if(document.elementFromPoint(x,y)!==span)throw Error('Cached OCR word is not under pointer at '+i);
+        return {x,y};};
+      return [point(from),point(to)];
+    },[from,to]);
+    await page.mouse.move(points[0].x,points[0].y);await page.mouse.down();
+    await page.mouse.move(points[1].x,points[1].y,{steps:12});await page.mouse.up();
+    return page.evaluate(()=>{const s=getSelection();return s.rangeCount?s.getRangeAt(0).cloneContents().textContent:'';});
+  }
+  const fullWord=await word.textContent();
+  assert.equal(await dragCharacters(2,6),fullWord.slice(2,6));
+  assert.equal(await dragCharacters(fullWord.length,0),fullWord);
+  assert.equal(await dragCharacters(0,fullWord.length),fullWord);
   await page.keyboard.press('Control+c');
   await page.evaluate(()=>{const input=document.createElement('textarea');input.id='pasteTest';document.body.append(input);input.focus()});
   await page.keyboard.press('Control+v');

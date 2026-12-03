@@ -72,6 +72,12 @@ async function main(){
     await page.waitForFunction(()=>document.querySelector('#searchResults .result')?.textContent.includes('Violet'));
     assert.equal(requests.filter(x=>x==='/ocr').length,1,'The authorized phone gets one request before local fallback completes the same find');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('df-scan-method')).method),'phone','A temporary outage preserves phone preference');
+    const privatePdf=await PDFDocument.create();const [privatePage]=await privatePdf.copyPages(pdf,[1]);privatePdf.addPage(privatePage);
+    await open('new-private.pdf',await privatePdf.save());
+    await page.click('[data-tab=search]');await page.fill('input[type=search]','Copper');await page.locator('input[type=search]').press('Enter');
+    await page.waitForFunction(()=>document.querySelector('#searchResults .result')?.textContent.includes('Copper'));
+    assert.equal(requests.filter(x=>x==='/ocr').length,1,'Find in a new PDF must stay local despite a saved phone login and preference');
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('df-scan-method')).method),'phone');
     await ctx.close();await new Promise(resolve=>server.close(resolve));
     await boot(true);
     await open('scan-fixture.pdf',bytes);

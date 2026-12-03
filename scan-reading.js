@@ -123,7 +123,7 @@ const scanReading=(()=>{
     if(!cancelled&&!processingBook()&&!state.localError&&!state.fault){
       state.book={id:S.id,next:n};
       if(ocr.host)scheduleOcr();
-      else if(!state.installing){state.localDocument=S.id;state.paused=null;hasPack().then(installed=>{if(state.book?.id!==S.id)return;if(installed)schedule();else install()})}
+      else if(!state.installing){state.localDocument=S.id;state.paused=null;hasPack().then(installed=>{if(state.book?.id!==S.id)return;if(installed)schedule();else install(undefined,true)})}
     }
     const active=processingBook()&&!state.localError&&!state.fault;
     if(!active){const progress=parent.querySelector('.empty');if(progress)progress.textContent=progress.textContent.replace('Searching this document…','Search paused.');if(state.localError||state.fault)parent.append(el('p','empty',state.localError||state.fault))}
@@ -147,7 +147,9 @@ const scanReading=(()=>{
     $('#scanInstall').textContent=present?'Read on this device':'Download English & read · '+downloadSize;
     installStatus(present?'English is available on this device.':'English recognition keeps pages on this device. The web edition also saves an offline copy of the reader (about 6 MiB).');
   }
-  function choose(intent,n,method='local'){
+  function choose(intent,n,method){
+    const keepPreference=method===undefined;
+    method??='local';
     state.intent={id:S.id,n,action:intent};
     const page=S.pages[n-1];
     if(!page)return;
@@ -157,9 +159,10 @@ const scanReading=(()=>{
       if(result){await completeIntent(page,result);return}
       if(method==='phone'&&!ocr.host&&state.service){const origin=state.service;state.paused=S.id;state.job?.controller.abort();phoneMessage('Connecting to your phone…');if(intent==='selection')focus(n);else if(intent!=='book')go(n);await enablePhoneForScan(origin,S.id);return}
       if(ocr.host){if(intent==='selection')focus(n);else if(intent!=='book')go(n);scheduleOcr();return}
-      remember('local');
+      state.localDocument=S.id;
+      if(!keepPreference)remember('local');
       if(await hasPack()){state.paused=null;if(intent==='selection')focus(n);else if(intent!=='book')go(n);schedule();return}
-      await install();
+      await install(undefined,keepPreference);
     }).catch(error=>toast(error.message));
   }
   async function recognizeForSelection(page){
@@ -197,7 +200,7 @@ const scanReading=(()=>{
       });
     }catch{return false}
   }
-  async function install(file){
+  async function install(file,keepPreference=false){
     if(state.installing)return;
     state.localError=null;state.installing=true;$('#scanInstall').disabled=$('#scanImport').disabled=true;
     const controller=new AbortController();state.installAbort=controller;
@@ -221,7 +224,8 @@ const scanReading=(()=>{
       }
       installStatus('English is ready. Reading your page…');
       cacheShell().then(saved=>{if(!saved)toast('English is saved. This browser could not save the offline reader shell.')});controller.signal.throwIfAborted();
-      remember('local');
+      state.localDocument=S.id;
+      if(!keepPreference)remember('local');
       state.paused=null;
       if(ocr.host)stopOcr('Online sharing is off. Recognition runs on this device.');
       if(dialog.open)dialog.close();
