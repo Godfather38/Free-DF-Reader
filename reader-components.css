@@ -1,0 +1,163 @@
+.toolbar .workspace-task {
+  white-space:nowrap;
+  font-weight:600;
+}
+
+#workspaceMark,#finishMarkup {
+  display:none;
+}
+
+@media(max-width:720px) {
+  .workspace .toolbar {
+    display:flex;
+    flex-wrap:wrap;
+    align-content:center;
+    align-items:center;
+    justify-content:center;
+    gap:0 3px;
+    height:auto;
+    min-height:84px;
+    flex:none;
+    padding:2px 7px;
+    border-bottom:1px solid var(--line);
+  }
+  .workspace .toolbar>.spacer {
+    flex:1;
+    min-width:0;
+  }
+  .workspace .toolbar #jump {
+    padding:4px;
+  }
+  .workspace .toolbar #workspaceFind {
+    margin-left:0;
+  }
+  .workspace .toolbar .workspace-task {
+    order:2;
+    flex:1;
+    min-height:37px;
+    font-size:13px;
+  }
+  .workspace .toolbar:after {
+    content:'';
+    order:1;
+    flex-basis:100%;
+    height:0;
+  }
+  .workspace .toolbar #workspaceMark {
+    display:inline-block;
+  }
+  body:not(.workspace-marking) #dock {
+    display:none;
+  }
+  body.workspace-marking #dock:not([hidden]) {
+    display:flex!important;
+  }
+  #finishMarkup {
+    display:block;
+    flex:none;
+    width:auto;
+    position:sticky;
+    left:0;
+    z-index:2;
+    padding:0 9px;
+    font-weight:700;
+    color:var(--ink);
+    background:var(--panel);
+  }
+}
+
+.scan-reading-actions {
+  display:grid;
+  gap:8px;
+}
+
+.scan-reading-actions button {
+  text-align:left;
+}
+
+.pwLayer {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  z-index:3;
+}
+
+.pwLayer>* {
+  position:absolute;
+  box-sizing:border-box;
+  transform-origin:0 0;
+}
+
+.pwLink {
+  pointer-events:none;
+  border-radius:2px;
+}
+
+.page.pwHover .textLayer,.page.pwHover .textLayer span {
+  cursor:pointer;
+}
+
+.pwLink:focus-visible {
+  outline:3px solid #0369a1;
+  background:#5ab4f133;
+}
+
+.page[data-mode=select] .pwWidget {
+  pointer-events:auto;
+}
+
+.page .pwWidget {
+  color-scheme:light;
+  caret-color:#111;
+  margin:0;
+  padding:1px 3px;
+  color:#111;
+  background:white;
+  font:14px Arial;
+  border:1px solid #67877c;
+  border-radius:2px;
+  min-width:0;
+  min-height:0;
+  line-height:normal;
+}
+
+.pwWidget[type=checkbox],.pwWidget[type=radio] {
+  padding:0;
+  accent-color:#285746;
+}
+
+.pwWidget:focus-visible {
+  outline:3px solid #0369a1;
+}
+
+.pwLayer img {
+  pointer-events:none;
+}
+
+#pwCanvas {
+  color-scheme:light;
+  color:#111;
+  display:block;
+  width:100%;
+  height:auto;
+  touch-action:none;
+  border:1px solid #858585;
+  background:white;
+}
+
+#pwBack[hidden],#pwFieldLabel[hidden],#pwGo[hidden],#pwPad[hidden],#pwNameLabel[hidden] {
+  display:none;
+}
+
+.pwPlacing .page {
+  cursor:crosshair!important;
+}
+
+#pwDialog,#pwSigner {
+  max-width:min(94vw,480px);
+}
+
+.page .pwWidget option {
+  color:#111;
+  background:#fff;
+}

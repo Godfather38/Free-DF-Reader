@@ -1,6 +1,6 @@
 const fs=require('fs'),path=require('path');
 const root=__dirname,dist=path.join(root,'dist');fs.mkdirSync(dist,{recursive:true});
-const featureModules = {READER_SKIN:'reader-skin.css', READING_WORKSPACE:'reading-workspace.js', READER_HOME:'reader-home.js', SEARCHABLE_PDF:'searchable-pdf.js', SCAN_GESTURES:'scan-gestures.js', HOST_DISCOVERY:'host-discovery.js', ANNOTATION_INTEROP:'annotation-interop.js', PAPERWORK_NAVIGATION:'paperwork-navigation.js', SCAN_READING:'scan-reading.js', MOBILE_ACCESS:'mobile-access.js'};
+const featureModules = {READER_COMPONENTS:'reader-components.css', READER_INLINE:'reader-inline.css', READER_SKIN:'reader-skin.css', READING_WORKSPACE:'reading-workspace.js', READER_HOME:'reader-home.js', SEARCHABLE_PDF:'searchable-pdf.js', SCAN_GESTURES:'scan-gestures.js', HOST_DISCOVERY:'host-discovery.js', ANNOTATION_INTEROP:'annotation-interop.js', PAPERWORK_NAVIGATION:'paperwork-navigation.js', SCAN_READING:'scan-reading.js', MOBILE_ACCESS:'mobile-access.js'};
 function featureSource(feature) {
   if (feature === 'SCAN_READING') return require('./build-scan.cjs')(root, dist);
   const source = fs.readFileSync(path.join(root, featureModules[feature]), 'utf8');

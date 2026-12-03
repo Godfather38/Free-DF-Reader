@@ -1,0 +1,31 @@
+/* Presentation shared by the hosted and portable readers. */
+.reader-icon-definitions {
+  display: none;
+}
+
+#helpDialog .help-privacy-note {
+  margin-top: 24px;
+}
+
+#shapeDialog .shape-instructions {
+  margin-top: 20px;
+}
+
+.mark-style-hint {
+  margin-top: 16px;
+}
+
+.annotation-type-filter {
+  width: 100%;
+  margin: 12px 0;
+  padding: 8px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.scanSelection > span {
+  font-family: sans-serif;
+  line-height: 1;
+}

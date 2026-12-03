@@ -51,21 +51,6 @@ const workspaceTools=(()=>{
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&marking&&!$('dialog[open]')){event.preventDefault();event.stopImmediatePropagation();finish()}
   },true);
-  const css=el('style');css.textContent=`
-    .toolbar .workspace-task{white-space:nowrap;font-weight:600}
-    #workspaceMark,#finishMarkup{display:none}
-    @media(max-width:720px){
-      .workspace .toolbar{display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:0 3px;height:auto;min-height:84px;flex:none;padding:2px 7px;border-bottom:1px solid var(--line)}
-      .workspace .toolbar>.spacer{flex:1;min-width:0}
-      .workspace .toolbar #jump{padding:4px}
-      .workspace .toolbar #workspaceFind{margin-left:0}
-      .workspace .toolbar .workspace-task{order:2;flex:1;min-height:37px;font-size:13px}
-      .workspace .toolbar:after{content:'';order:1;flex-basis:100%;height:0}
-      .workspace .toolbar #workspaceMark{display:inline-block}
-      body:not(.workspace-marking) #dock{display:none}
-      body.workspace-marking #dock:not([hidden]){display:flex!important}
-      #finishMarkup{display:block;flex:none;width:auto;position:sticky;left:0;z-index:2;padding:0 9px;font-weight:700;color:var(--ink);background:var(--panel)}
-    }`;document.head.append(css);
   compact.addEventListener('change',()=>{if(!compact.matches&&marking)finish()});
   sync();
   return {sync,reset,find,tool,position,remember};

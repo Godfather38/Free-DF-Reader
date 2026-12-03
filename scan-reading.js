@@ -27,9 +27,6 @@ const scanReading=(()=>{
   const dialog=el('dialog');dialog.id='scanReadingDialog';
   dialog.innerHTML='<h2>Offline language pack</h2><p>English is downloaded once for scanned pages. You can save a copy for use on another device.</p><p id="scanPackStatus" role="status"></p><div class="scan-reading-actions"><button id="scanInstall" class="primary"></button><button id="scanExport" hidden class="secondary">Save English pack to a file</button><button id="scanImport" class="secondary">Use a downloaded language pack</button><input id="scanPackFile" type="file" accept=".bin" hidden><button id="scanUseHost" class="secondary">Use a paired phone</button><button id="scanDismiss">Close</button></div>';
   document.body.append(dialog);
-  const css=el('style');
-  css.textContent='.scan-reading-actions{display:grid;gap:8px}.scan-reading-actions button{text-align:left}';
-  document.head.append(css);
   const downloadSize=(pack.bytes/1048576).toFixed(1)+' MiB';
   function installStatus(text){if(state.installing)downloadNotice(text);else $('#scanPackStatus').textContent=text}
   async function hasPack(){
