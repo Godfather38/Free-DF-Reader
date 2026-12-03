@@ -6,6 +6,7 @@ const scanReading=(()=>{
   const caption=el('span');caption.setAttribute('role','status');bar.append(caption);
   const action=(parent,label,fn)=>{const button=el('button','secondary',label);button.type='button';button.onclick=fn;parent.append(button);return button};
   const read=action(bar,'Read scanned text',()=>choose('read',target(),preferredPhone()&&!state.barReady?'phone':'local'));
+  const selectPassage=action(bar,'Select text on page',()=>choose('select',target(),preferredPhone()?'phone':'local'));
   let preference={method:'local'};
   try{const saved=JSON.parse(localStorage.getItem('df-scan-method')||'null');if(saved?.method==='phone'&&typeof saved.origin==='string')preference=saved}catch{}
   function remember(method,origin){
@@ -266,7 +267,7 @@ const scanReading=(()=>{
   }
   function notice(text,ready,working,empty=false){
     bar.hidden=false;cancelBook.hidden=!processingBook();caption.textContent=text;
-    state.barReady=ready;actions();
+    state.barReady=ready;actions();selectPassage.hidden=ready||empty||working||state.installing||S.prefs.mode==='text';
     if(!ready && state.installing)caption.textContent=state.installText||'Preparing English…';
     else if(!ready&&state.localError)caption.textContent=state.localError;
     else if(!ready&&state.phoneNote&&!ocr.host)caption.textContent=state.phoneNote;
@@ -285,6 +286,7 @@ const scanReading=(()=>{
     state.intent=null;
     if(!result.words.length){toast('No readable words found on page '+page.n+'.');return}
     if(intent.action==='read'){await setReadingMode('text',{page:page.n,ratio:0});read.hidden=true}
+    if(intent.action==='select')toast('Drag over words or touch and hold to select them.');
     if(intent.action==='copy')await copyText(page.n);
   }
   async function copyText(n){
@@ -295,6 +297,7 @@ const scanReading=(()=>{
     catch{await setReadingMode('text',{page:n,ratio:0});toast('Select the text in Comfort view to copy it.')}
   }
   async function finished(page,result){
+    void paintScanSelection(page);
     if(page.n===target())notice(result.words.length?'Page '+page.n+' · Text ready':'No readable words found on page '+page.n,true,false,!result.words.length);
     const pending=state.search;
     if(pending?.id===S.id && pending.root.isConnected){

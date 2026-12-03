@@ -1,6 +1,6 @@
 'use strict';
 const prefix='free-df-offline:'+self.registration.scope+':';
-const cacheName=prefix+"9ab88d1b63839b4b";
+const cacheName=prefix+"e6c32c2801a06455";
 const shell=new URL('scan/offline.html',self.registration.scope).href;
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const response=await fetch(shell,{cache:'reload'});
